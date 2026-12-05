@@ -1,0 +1,96 @@
+name: Build Windows installer
+
+# Every push to main builds and tests pdfBot on Windows and attaches the installer to the run
+# (Actions → this run → Artifacts). Pushing a tag like v0.2.0 also publishes a GitHub Release
+# with the installer, the portable exe and SHA-256 checksums.
+#
+# Supply-chain hardening: third-party actions are pinned to full commit SHAs, the default token
+# is read-only, credentials are not persisted, and `npm ci` installs exactly the lockfile.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Install (exact lockfile)
+        run: npm ci
+
+      - name: Audit dependencies
+        run: npm audit --audit-level=critical
+
+      - name: Unit tests
+        run: npm test
+
+      - name: End-to-end tests (open, edit, forms, organize, save, merge, split, compress, sign)
+        timeout-minutes: 10
+        run: node test/e2e.mjs
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-screenshots
+          path: test/.tmp/shots
+          if-no-files-found: ignore
+
+      - name: Build release installer (all security fuses on)
+        run: npx electron-builder --win --x64 --publish never
+
+      - name: Verify security fuses of the release build
+        shell: bash
+        run: |
+          npx @electron/fuses read --app dist/win-unpacked/pdfBot.exe | tee fuses.txt
+          for f in "RunAsNode is Disabled" "EnableNodeOptionsEnvironmentVariable is Disabled" \
+                   "EnableNodeCliInspectArguments is Disabled" "EnableEmbeddedAsarIntegrityValidation is Enabled" \
+                   "OnlyLoadAppFromAsar is Enabled" "GrantFileProtocolExtraPrivileges is Disabled"; do
+            grep -q "$f" fuses.txt || { echo "::error::fuse check failed: $f"; exit 1; }
+          done
+
+      - name: Checksums
+        shell: bash
+        run: cd dist && sha256sum pdfBot-*.exe > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pdfBot-windows
+          path: |
+            dist/pdfBot-*.exe
+            dist/SHA256SUMS.txt
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pdfBot-windows
+          path: out
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --title "pdfBot $TAG" --generate-notes

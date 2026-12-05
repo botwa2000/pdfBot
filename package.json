@@ -1,0 +1,100 @@
+{
+  "name": "pdfbot",
+  "productName": "pdfBot",
+  "version": "0.1.0",
+  "description": "pdfBot — a private, professional PDF editor for Windows",
+  "author": "pdfBot",
+  "private": true,
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/unit/*.test.mjs test/unit/*.test.js",
+    "test:e2e": "node test/e2e.mjs",
+    "dist": "electron-builder --win --x64 --publish never",
+    "dist:dir": "electron-builder --dir --publish never",
+    "prepare": "node scripts/vendor.js"
+  },
+  "devDependencies": {
+    "@cantoo/pdf-lib": "2.11.1",
+    "@electron/fuses": "2.1.3",
+    "@pdf-lib/fontkit": "1.1.1",
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0",
+    "pdfjs-dist": "6.5.438",
+    "playwright": "1.65.2"
+  },
+  "build": {
+    "appId": "com.pdfbot.editor",
+    "productName": "pdfBot",
+    "copyright": "pdfBot",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "build/icon.png",
+      "package.json",
+      "!**/*.map",
+      "!src/renderer/vendor/**/*.d.ts"
+    ],
+    "asarUnpack": [],
+    "fileAssociations": [
+      {
+        "ext": "pdf",
+        "name": "PDF document",
+        "description": "PDF document",
+        "role": "Editor",
+        "icon": "build/icon.png"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "pdfBot-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "pdfBot-Portable-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "pdfBot",
+      "deleteAppDataOnUninstall": false
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Office",
+      "icon": "build/icon.png"
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "loadBrowserProcessSpecificV8Snapshot": false,
+      "grantFileProtocolExtraPrivileges": false
+    },
+    "publish": null
+  }
+}

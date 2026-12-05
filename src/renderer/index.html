@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' pdfb: blob: data:; font-src 'self' data: blob:; connect-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<title>pdfBot</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="app" id="app">
+  <nav class="sidebar" aria-label="Main">
+    <div class="brand"><span class="brand-mark" id="brand-mark"></span><span>pdfBot</span></div>
+
+    <button class="btn-primary nav-open" id="nav-open"><span data-icon="open" data-size="16"></span><span>Open PDF</span></button>
+
+    <div class="nav-group">
+      <span class="nav-title">Documents</span>
+      <button class="nav-item" data-route="home" data-base="recent"><span data-icon="clock"></span><span class="grow">Recent</span></button>
+      <button class="nav-item" data-route="home" data-base="favorites"><span data-icon="star"></span><span class="grow">Favorites</span></button>
+    </div>
+
+    <div class="nav-group" id="nav-docs-group" hidden>
+      <span class="nav-title">Open</span>
+      <div id="nav-docs" class="nav-docs"></div>
+    </div>
+
+    <div class="nav-group">
+      <span class="nav-title">Tools</span>
+      <button class="nav-item" data-route="tool" data-tool="merge"><span data-icon="merge"></span><span class="grow">Merge PDFs</span></button>
+      <button class="nav-item" data-route="tool" data-tool="split"><span data-icon="split"></span><span class="grow">Split PDF</span></button>
+      <button class="nav-item" data-route="tool" data-tool="images"><span data-icon="images"></span><span class="grow">Pictures to PDF</span></button>
+      <button class="nav-item" data-route="tool" data-tool="compress"><span data-icon="compress"></span><span class="grow">Compress</span></button>
+      <button class="nav-item" data-route="tool" data-tool="protect"><span data-icon="lock"></span><span class="grow">Protect &amp; unlock</span></button>
+    </div>
+
+    <div class="sidebar-foot">
+      <button class="nav-item small" data-route="settings"><span data-icon="settings"></span><span>Settings</span></button>
+    </div>
+  </nav>
+
+  <main class="main">
+    <header class="toolbar" id="tb-home">
+      <div class="search">
+        <span data-icon="search"></span>
+        <label class="sr-only" for="home-search">Search recent documents</label>
+        <input id="home-search" type="search" autocomplete="off" spellcheck="false" placeholder="Search recent documents by name or folder…">
+        <kbd>Ctrl K</kbd>
+      </div>
+      <div class="seg" role="group" aria-label="Thumbnail size" id="seg-size">
+        <button data-size="list" title="List" aria-label="List"><span data-icon="list"></span></button>
+        <button data-size="small" title="Small thumbnails" aria-label="Small thumbnails"><span data-icon="gridS"></span></button>
+        <button data-size="medium" title="Medium thumbnails" aria-label="Medium thumbnails"><span data-icon="gridM"></span></button>
+        <button data-size="large" title="Large thumbnails" aria-label="Large thumbnails"><span data-icon="gridL"></span></button>
+      </div>
+      <button class="btn-primary" id="btn-open"><span data-icon="open" data-size="16"></span>Open</button>
+    </header>
+
+    <header class="toolbar doc-bar" id="tb-editor" hidden>
+      <div class="doc-title">
+        <span class="doc-ic" data-icon="file"></span>
+        <div class="dt-txt"><b id="doc-name"></b><span id="doc-status" class="muted small"></span></div>
+      </div>
+      <div class="seg" role="group" aria-label="View" id="seg-mode">
+        <button data-mode="edit"><span data-icon="pencil" data-size="16"></span>Edit</button>
+        <button data-mode="organize"><span data-icon="grid" data-size="16"></span>Organize pages</button>
+      </div>
+      <span class="grow"></span>
+      <button class="btn-ghost icon-btn" id="btn-undo" title="Undo (Ctrl+Z)" aria-label="Undo"><span data-icon="undo"></span></button>
+      <button class="btn-ghost icon-btn" id="btn-redo" title="Redo (Ctrl+Y)" aria-label="Redo"><span data-icon="redo"></span></button>
+      <span class="tb-sep"></span>
+      <button class="btn-ghost icon-btn" id="btn-find" title="Find (Ctrl+F)" aria-label="Find" aria-pressed="false"><span data-icon="search"></span></button>
+      <button class="btn-ghost icon-btn" id="btn-panels" title="Show or hide panels" aria-label="Panels"><span data-icon="sidebar"></span></button>
+      <button class="btn-ghost icon-btn" id="btn-print" title="Print (Ctrl+P)" aria-label="Print"><span data-icon="print"></span></button>
+      <button class="btn-primary" id="btn-save" title="Save (Ctrl+S)"><span data-icon="save" data-size="16"></span>Save</button>
+      <button class="btn-outline icon-btn" id="btn-more" title="More" aria-label="More" aria-haspopup="menu"><span data-icon="more"></span></button>
+      <button class="btn-ghost icon-btn" id="btn-close-doc" title="Close document (Ctrl+W)" aria-label="Close document"><span data-icon="x"></span></button>
+    </header>
+
+    <header class="toolbar" id="tb-page" hidden>
+      <button class="btn-ghost" data-route="home" id="tb-back" hidden></button>
+      <strong id="tb-page-title" class="tb-title"></strong>
+    </header>
+
+    <div class="body">
+      <section class="view" id="view-home" aria-label="Recent documents"></section>
+      <section class="view editor" id="view-editor" aria-label="Editor" hidden></section>
+      <section class="view organize" id="view-organize" aria-label="Organize pages" hidden></section>
+      <section class="view page" id="view-page" hidden></section>
+    </div>
+
+    <div class="selbar" id="home-selbar" hidden>
+      <strong id="hs-count"></strong>
+      <button class="btn-ghost" id="hs-open"><span data-icon="open" data-size="16"></span>Open</button>
+      <button class="btn-ghost" id="hs-merge"><span data-icon="merge" data-size="16"></span>Merge</button>
+      <button class="btn-ghost" id="hs-fav"><span data-icon="star" data-size="16"></span>Favorite</button>
+      <button class="btn-ghost" id="hs-remove" title="Remove from the list (the files are not deleted)"><span data-icon="x" data-size="16"></span>Remove from list</button>
+      <button class="btn-ghost icon-btn" id="hs-clear" aria-label="Clear selection"><span data-icon="x"></span></button>
+    </div>
+  </main>
+</div>
+
+<dialog id="ask" class="dialog">
+  <form id="ask-form" method="dialog">
+    <h2 id="ask-title"></h2>
+    <label class="field"><span id="ask-label"></span><input id="ask-input" autocomplete="off"></label>
+    <p id="ask-hint" class="muted small" hidden></p>
+    <div class="dialog-actions"><button type="button" class="btn-outline" id="ask-cancel">Cancel</button><button type="submit" class="btn-primary" id="ask-ok">Save</button></div>
+  </form>
+</dialog>
+
+<dialog id="confirm" class="dialog">
+  <h2 id="confirm-title"></h2>
+  <p id="confirm-msg" class="muted"></p>
+  <div class="dialog-actions"><button type="button" class="btn-outline" id="confirm-cancel">Cancel</button><button type="button" class="btn-primary" id="confirm-ok">OK</button></div>
+</dialog>
+
+<dialog id="savechoice" class="dialog">
+  <h2 id="sc-title"></h2>
+  <p class="muted">If you don't save, your changes will be lost.</p>
+  <div class="dialog-actions"><button type="button" class="btn-outline" id="sc-discard">Don't save</button><span class="grow"></span><button type="button" class="btn-outline" id="sc-cancel">Cancel</button><button type="button" class="btn-primary" id="sc-save">Save</button></div>
+</dialog>
+
+<div class="busy" id="busy" hidden>
+  <div class="busy-card"><strong id="busy-label"></strong><div class="bar"><div class="bar-fill" id="busy-bar"></div></div></div>
+</div>
+<div class="drop-hint" id="drop-hint" hidden><div id="drop-hint-text">Drop PDFs or pictures to open them</div></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

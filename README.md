@@ -1,0 +1,70 @@
+# pdfBot
+
+A complete PDF editor for Windows that works entirely offline. It uses the same design language as Photobot: a clean sidebar, a gallery of your recent documents, and dark selection bars.
+
+## Features
+
+**Edit**
+- **Edit existing text**: click any line of text. pdfBot matches its font, size and colour and replaces it.
+- **Add text**: pick from the standard PDF fonts or any installed Windows font (embedded on save). Size, bold, italic, underline, alignment, colour, background and opacity are all adjustable.
+- **Colour and markup**: highlight, underline, strike-through, freehand drawing, and shapes (rectangle, ellipse, line, arrow) with outline and fill colours, thickness, opacity and a custom colour picker.
+- **Pictures**: insert, paste or drop JPG/PNG pictures. Move, resize and rotate them.
+- **Sign**: draw, type or use a picture of your signature. Saved signatures are remembered.
+- **Stamps**: Approved, Draft, Confidential, a date stamp, and your own custom stamps.
+- **Comments**: real PDF comments that other apps can read, listed in the sidebar.
+- **Whiteout**, and **true redaction**: redacted content is permanently removed from the file, not just covered.
+- **Forms**: fill in text fields, checkboxes, radio buttons and lists. Optionally flatten the form on save.
+- **Find** text, then **Highlight all** or **Redact all** matches.
+- **Crop** pages, and apply the same crop to all pages.
+- Undo/redo for every change, copy/paste/duplicate, layering, and arrow-key nudging.
+
+**Pages**
+- **Organize pages** in a gallery: drag to reorder, multi-select, rotate, duplicate, delete, move, reverse, and extract to a new PDF.
+- **Insert** blank pages (any size), pages from other PDFs (choose ranges), or pictures as pages.
+- Drop PDFs or pictures onto an open document to insert them where you drop.
+
+**Tools**
+- **Merge** PDFs and pictures, choosing page ranges per file, with an optional bookmark per file.
+- **Split** every N pages, by ranges, into single pages, or extract a set of pages.
+- **Pictures to PDF**, with page size, orientation and margin options.
+- **Compress**: a lossless clean-up, or 150/96 dpi re-rendering for the smallest files.
+- **Protect and unlock**: AES-256 passwords with permissions (print, copy, change), and removing a password you know.
+
+**Document**
+- Watermark, page numbers, headers and footers (`{page}`, `{pages}`, `{date}`, `{title}`, `{file}`, Bates presets).
+- Bookmarks (outline) editor, plus title, author, subject and keywords.
+- Save, save as, save a copy, save pages as PNG/JPEG, export text, and print.
+- Recent documents with thumbnails, favorites, search, list and grid views, and several documents open at once.
+- Light and dark themes, keyboard shortcuts for everything, and the `.pdf` file association.
+
+## Privacy and security
+
+Everything runs on your PC. There is no upload, no account and no telemetry. PDFs are parsed only in Chromium's sandboxed renderer. See [SECURITY.md](SECURITY.md).
+
+## Development
+
+```bash
+npm ci
+```
+
+```bash
+npm start
+```
+
+```bash
+npm test
+```
+
+```bash
+npm run test:e2e
+```
+
+On Linux, run the end-to-end test under `xvfb-run -a`. Screenshots are written to `test/.tmp/shots`.
+
+```bash
+npm run dist
+```
+
+This builds the Windows installer and a portable exe into `dist/`. CI does the same on every push to `main`, and a `v*` tag publishes a release.
+
+Built with Electron, [PDF.js](https://mozilla.github.io/pdf.js/) (Apache-2.0) for rendering, and [pdf-lib](https://github.com/cantoo-scribe/pdf-lib) (MIT) for writing.

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist-test/
+out/
+*.log
+.DS_Store
+test/.tmp/
+src/renderer/vendor/
