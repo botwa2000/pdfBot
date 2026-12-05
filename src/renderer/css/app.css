@@ -435,7 +435,6 @@ button:disabled { opacity: 0.45; cursor: default; }
 .pg-inner { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .pg-inner > * { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .pg-canvas { display: block; }
-.crisp .pg-canvas { image-rendering: pixelated; }
 .pg-num { position: absolute; right: 100%; bottom: 0; margin-right: 8px; font-size: 11px; color: var(--muted); user-select: none; }
 .pg-links, .pg-text, .pg-objs, .pg-forms, .pg-hits, .pg-sel, .pg-crop { pointer-events: none; }
 .pg-svg { overflow: visible; pointer-events: none; }

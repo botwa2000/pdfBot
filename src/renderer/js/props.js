@@ -86,7 +86,7 @@ export function renderProps(ed, hooks) {
     st = o.type === 'ink' ? { stroke: o.stroke, width: o.width, opacity: o.opacity } : o;
     const title = found.length > 1 ? `${found.length} objects` : labelFor(o.type);
     let body = '';
-    if (o.type === 'text') body = textControls(o) + (o.cover ? '<p class="pp-hint">Edited text from the document. Delete it to bring the original back.</p>' : '');
+    if (o.type === 'text') body = textControls(o) + (o.cover ? '<p class="pp-hint">Edited text from the document. The original is taken out of the file when you save. Delete this box to bring it back.</p>' : '');
     else if (['rect', 'ellipse', 'line', 'arrow', 'ink'].includes(o.type)) body = shapeControls(st, o.type);
     else if (o.type === 'highlight') body = colorRow('color', o.color, { palette: HIGHLIGHTS, label: 'Colour' }) + slider('pp-op', 'Strength', o.opacity ?? 0.45, 0.15, 0.9, 0.05, (v) => `${Math.round(v * 100)}%`);
     else if (o.type === 'underline' || o.type === 'strike') body = colorRow('color', o.color, { label: 'Colour' });
@@ -119,7 +119,7 @@ export function renderProps(ed, hooks) {
     const hint = {
       select: 'Click an object to change it. Double-click text to edit it. Drag pages in the sidebar to reorder them.',
       hand: 'Drag to move around. You can also hold Space with any tool.',
-      edittext: 'Click a line of text in the document to change it. pdfBot covers the original and matches its font, size and colour.',
+      edittext: 'Click a line of text to change it, or drag across several lines to edit a whole paragraph. pdfBot matches the font, size and colour, and the old text is taken out of the file when you save.',
       text: 'Click where the text should go, then type.',
       highlight: 'Drag across text. Works line by line, like selecting text.',
       underline: 'Drag across text to underline it.',

@@ -882,7 +882,7 @@ export class Editor {
     if (this.tool === 'edittext') {
       e.preventDefault(); // keep focus on the text box that is about to open
       const tl = e.target.closest('.tl');
-      if (tl) return this.editLine(f, p, f._lines[+tl.dataset.line]);
+      if (tl) return this.pickLines(e, f, p, +tl.dataset.line);
       const hit = e.target.closest('.pg-inner [data-id]');
       if (hit) {
         const o = p.objects.find((x) => x.id === hit.dataset.id);
@@ -1141,6 +1141,54 @@ export class Editor {
     this.setTool('select');
     this.select([o.id]);
     setTimeout(() => $('#prop-note', this.propsEl)?.focus(), 30);
+  }
+
+  /** Click a line to edit it; drag across several lines to edit them as one paragraph. */
+  pickLines(e, f, p, first) {
+    const lines = f._lines || [];
+    const start = this.pointFor(e, f);
+    let picked = [first];
+    const mark = () => $$('.tl', f).forEach((el) => el.classList.toggle('hot', picked.includes(+el.dataset.line)));
+    this.track(e, (ev) => {
+      const pt = this.pointFor(ev, f);
+      const y0 = Math.min(start.y, pt.y);
+      const y1 = Math.max(start.y, pt.y);
+      const a = lines[first];
+      // Lines between the two points that overlap the first line's column.
+      picked = lines.map((l, i) => i).filter((i) => {
+        const l = lines[i];
+        return l.y + l.h >= y0 && l.y <= y1 && l.x < a.x + a.w + a.size * 4 && l.x + l.w > a.x - a.size * 4;
+      });
+      if (!picked.includes(first)) picked.push(first);
+      mark();
+    }, () => {
+      picked.sort((i, j) => lines[i].base - lines[j].base);
+      if (picked.length > 1) this.editBlock(f, p, picked.map((i) => lines[i]));
+      else this.editLine(f, p, lines[first]);
+    });
+  }
+
+  /** Several lines edited as one multi-line text box (a paragraph). */
+  editBlock(f, p, lines) {
+    if (lines.some((l) => p.objects.some((o) => o.type === 'text' && o.cover && rectsOverlap(o.cover, l)))) {
+      toast('Part of this paragraph was already edited — click it to change it');
+      return;
+    }
+    const a = lines[0];
+    const { bg, fg } = sampleColors($('.pg-canvas', f), p, a);
+    const size = Math.round(Math.max(...lines.map((l) => l.size)) * 10) / 10;
+    const lh = Math.max(1, (lines[lines.length - 1].base - a.base) / (lines.length - 1) / size);
+    const baseOff = ((lh - (0.905 + 0.212)) / 2 + 0.905) * size;
+    const x0 = Math.min(...lines.map((l) => l.x));
+    const y0 = Math.min(...lines.map((l) => l.y));
+    const x1 = Math.max(...lines.map((l) => l.x + l.w));
+    const y1 = Math.max(...lines.map((l) => l.y + l.h));
+    const o = this.change('Edit paragraph', () => this.doc.addObject(p.id, {
+      type: 'text', x: x0, y: a.base - baseOff, w: x1 - x0, h: size * lh * lines.length, text: lines.map((l) => l.str).join('\n'), lh,
+      font: guessFont(a), size, color: fg, bold: a.bold, italic: a.italic, underline: false, align: 'left', bg: null, opacity: 1,
+      cover: { x: x0 - 1, y: y0 - 1, w: x1 - x0 + 2, h: y1 - y0 + 2, color: bg },
+    }));
+    if (o) this.startEditing(o.id, { selectAll: false });
   }
 
   /** "Edit text": cover the original line and put an editable copy on top. */

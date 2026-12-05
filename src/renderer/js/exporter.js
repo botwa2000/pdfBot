@@ -3,6 +3,7 @@
 //   ctx = { PDFLib, fontkit, loadFont(id, style) → bytes|null, unicodeFont: id|null,
 //           rasterize(page) → { bytes (JPEG), w, h } for redacted pages }
 import { pageRotation, displaySize, displayToNative, parseRanges } from './model.js';
+import { removeGlyphs } from './textedit.js';
 
 const STD = {
   helv: ['Helvetica', 'HelveticaBold', 'HelveticaOblique', 'HelveticaBoldOblique'],
@@ -211,6 +212,7 @@ export async function buildPdf(doc, ctx, opts = {}) {
   // 4. True redaction: pages with redaction boxes are replaced by a picture of the page with
   //    the boxes burned in, so the text underneath is gone from the file (not just covered).
   const replaced = new Map(); // old page ref → new page ref
+  const redactedPages = new Set();
   let redacted = false;
   for (const f of final) {
     if (!f.model.objects.some((o) => o.type === 'redact')) continue;
@@ -223,6 +225,7 @@ export async function buildPdf(doc, ctx, opts = {}) {
     np.drawImage(img, { x: x0, y: y0, width: f.model.w, height: f.model.h });
     replaced.set(f.page.ref, np.ref);
     f.page = np;
+    redactedPages.add(np);
     redacted = true;
   }
 
@@ -242,7 +245,25 @@ export async function buildPdf(doc, ctx, opts = {}) {
   for (let i = 0; i < final.length; i++) {
     const { model: p, page } = final[i];
     page.setRotation(PDFLib.degrees(pageRotation(p)));
-    for (const o of p.objects) await drawObject(out, page, p, o, ctx, fonts, { PDFName, PDFHexString, PDFString, BlendMode, LineCapStyle });
+    // Edited lines: take the original glyphs out of the page content for real. Only where that
+    // fails (text inside form XObjects, unusual fonts) is the old line covered instead.
+    const removed = new Set();
+    const covers = redactedPages.has(page) ? [] : p.objects.filter((o) => o.type === 'text' && o.cover);
+    if (covers.length) {
+      const rects = covers.map(({ cover: c }) => {
+        const a = toPdf(p, c.x, c.y + c.h);
+        return { x0: a.x, y0: a.y, x1: a.x + c.w, y1: a.y + c.h };
+      });
+      let counts = [];
+      try {
+        counts = removeGlyphs(out, page, rects, PDFLib);
+      } catch (e) {
+        counts = [];
+        if (typeof console !== 'undefined') console.warn('text removal failed', e);
+      }
+      covers.forEach((o, k) => counts[k] > 0 && removed.add(o.id));
+    }
+    for (const o of p.objects) await drawObject(out, page, p, o, ctx, fonts, { PDFName, PDFHexString, PDFString, BlendMode, LineCapStyle, removed });
     if (doc.watermark && wmPages.has(i)) await drawWatermark(page, p, doc.watermark, ctx, fonts);
     if (doc.headerFooter && hfPages.has(i)) await drawHeaderFooter(page, p, doc.headerFooter, ctx, fonts, { n: i + (doc.headerFooter.start || 1), total: total + (doc.headerFooter.start || 1) - 1, title: doc.meta.title, file: doc.name, date });
     if (p.crop) {
@@ -352,7 +373,7 @@ async function drawObject(out, page, p, o, ctx, fonts, L) {
   const op = o.opacity ?? 1;
   switch (o.type) {
     case 'text': {
-      if (o.cover) {
+      if (o.cover && !L.removed?.has(o.id)) {
         const c = o.cover;
         const pt = toPdf(p, c.x, c.y + c.h);
         page.drawRectangle({ x: pt.x, y: pt.y, width: c.w, height: c.h, color: color(c.color || '#ffffff') });

@@ -1,16 +1,15 @@
 // pdfBot window: routing, headers, open-document list, shortcuts, drag & drop.
 import { icon } from './icons.js';
-import { $, $$, esc, api, toast, busy, ask, confirmBox, modal, plural, formatBytes, debounce, store, save, baseName, isMac } from './util.js';
+import { $, $$, esc, api, toast, busy, confirmBox, modal, plural, debounce, store, save, baseName, isMac } from './util.js';
 import { showMenu, closeMenu } from './menu.js';
-import { DocModel, parseRanges } from './model.js';
-import { session, onSession, emitSession, initFonts, openResults, addDoc, closeDoc, saveDoc, saveDocAs, exportImages, exportText, printDoc, pagesFromPdf, pagesFromImages, friendly, refreshCover, buildBytes, docFromBytes } from './docs.js';
+import { DocModel, displaySize } from './model.js';
+import { session, onSession, emitSession, initFonts, openResults, addDoc, closeDoc, saveDoc, saveDocAs, exportImages, exportText, printDoc, pagesFromPdf, pagesFromImages, friendly, buildBytes, docFromBytes } from './docs.js';
 import { Editor, TOOLS } from './editor.js';
 import { initProps, renderProps } from './props.js';
 import { Organizer } from './organizer.js';
 import { Home } from './home.js';
 import { Tools } from './tools.js';
 import { signatureDialog, customStampDialog, watermarkDialog, headerFooterDialog, propertiesDialog, protectDialog, exportImagesDialog, insertPdfDialog, blankPageDialog } from './dialogs.js';
-import { displaySize } from './model.js';
 
 const state = {
   route: 'home', // home | favorites | doc | tool | settings
@@ -589,7 +588,7 @@ async function renderSettings() {
         <div class="pp-row"><label class="pp-l">Appearance</label><div class="seg seg-sm" id="set-theme">${[['system', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button data-v="${v}" aria-pressed="${(s.theme || 'system') === v}">${l}</button>`).join('')}</div></div>
         <label class="field">Your name (for comments and signatures)<input id="set-author" maxlength="80" value="${esc(s.author || '')}" placeholder="e.g. Alex Smith"></label>
         <div class="pp-row"><label class="pp-l">Open documents at</label><div class="seg seg-sm" id="set-zoom">${[['width', 'Page width'], ['page', 'Whole page'], ['100', '100%']].map(([v, l]) => `<button data-v="${v}" aria-pressed="${(s.defaultZoom || 'width') === v}">${l}</button>`).join('')}</div></div>
-        <div class="switch-row"><span class="t"><b>Smooth text and lines</b><span>Turn off for crisper text on low-resolution screens</span></span><button class="switch" id="set-smooth" role="switch" aria-checked="${s.smoothText !== false}"></button></div>
+        <div class="switch-row"><span class="t"><b>Reopen my documents</b><span>When pdfBot starts, open the documents that were open last time</span></span><button class="switch" id="set-restore" role="switch" aria-checked="${!!s.restoreSession}"></button></div>
       </div>
       <div class="info-card">
         <h2>${icon('clock', 18)}Recent documents</h2>
@@ -627,9 +626,8 @@ async function renderSettings() {
     save('fit', b.dataset.v === '100' ? null : b.dataset.v);
     renderSettings();
   };
-  $('#set-smooth', views.page).onclick = async () => {
-    session.settings = await api.setSettings({ smoothText: s.smoothText === false });
-    document.documentElement.classList.toggle('crisp', session.settings.smoothText === false);
+  $('#set-restore', views.page).onclick = async () => {
+    session.settings = await api.setSettings({ restoreSession: !s.restoreSession });
     renderSettings();
   };
   $('#set-author', views.page).onchange = async (e) => {
@@ -905,6 +903,8 @@ async function insertDropped(results, e) {
 
 // ------------------------------------------------------------------ session events
 onSession(() => {
+  // Remember which saved documents are open, for "Reopen my documents".
+  save('openDocs', session.docs.filter((d) => d.fileId).map((d) => d.fileId));
   renderDocList();
   if (state.route === 'doc') updateHeader();
 });
@@ -915,14 +915,19 @@ api.on('open:files', (results) => openFiles(results));
 (async () => {
   session.settings = await api.getSettings();
   applyTheme();
-  document.documentElement.classList.toggle('crisp', session.settings.smoothText === false);
   initProps(session.settings);
   const dz = session.settings.defaultZoom;
   if (dz && store('fit', undefined) === undefined) save('fit', dz === '100' ? null : dz);
   $('#brand-mark').innerHTML = icon('logo', 20);
   go('home');
   initFonts().catch(() => {});
+  const last = store('openDocs', []);
   const pending = await api.pending();
+  if (session.settings.restoreSession && last.length) {
+    const known = new Set((await api.recent()).filter((r) => r.exists).map((r) => r.id));
+    const ids = last.filter((id) => known.has(id));
+    if (ids.length) await openRecent(ids);
+  }
   if (pending?.length) await openFiles(pending);
   document.body.classList.add('ready');
 })();
@@ -930,7 +935,3 @@ api.on('open:files', (results) => openFiles(results));
 // Expose a tiny hook for automated UI tests.
 window.__pdfbot = { session, state, editor, organizer, home, tools, go, showDoc, openFiles, setMode };
 
-void formatBytes;
-void ask;
-void parseRanges;
-void refreshCover;

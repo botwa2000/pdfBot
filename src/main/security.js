@@ -131,7 +131,6 @@ const v = {
     if ('theme' in p) out.theme = v.oneOf(p.theme, ['system', 'light', 'dark']);
     if ('author' in p) out.author = v.str(p.author, 120, { allowEmpty: true });
     if ('defaultZoom' in p) out.defaultZoom = v.oneOf(p.defaultZoom, ['width', 'page', '100']);
-    if ('smoothText' in p) out.smoothText = v.bool(p.smoothText);
     if ('restoreSession' in p) out.restoreSession = v.bool(p.restoreSession);
     if ('recentColors' in p) {
       if (!Array.isArray(p.recentColors) || p.recentColors.length > 12) fail('bad colors');

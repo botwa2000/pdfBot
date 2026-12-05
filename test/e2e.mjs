@@ -127,6 +127,28 @@ try {
   await shot('04-find');
   await win.keyboard.press('Escape');
 
+  // Drag across two lines on page 3 to edit them as one paragraph.
+  await win.keyboard.press('e');
+  await S(() => window.__pdfbot.editor.goTo(2));
+  await win.waitForFunction(() => document.querySelectorAll('.pg')[2]?.querySelectorAll('.tl').length >= 2, null, { timeout: 8000 });
+  const [l1, l2] = await win.$$('.pg:nth-child(3) .tl');
+  const b1 = await l1.boundingBox();
+  const b2 = await l2.boundingBox();
+  await win.mouse.move(b1.x + 5, b1.y + b1.height / 2);
+  await win.mouse.down();
+  await win.mouse.move(b2.x + 20, b2.y + b2.height / 2, { steps: 8 });
+  await win.mouse.up();
+  await win.waitForSelector('.obj-text [contenteditable]', { timeout: 5000 });
+  await win.keyboard.press('Control+a');
+  await win.keyboard.type('Chapter three');
+  await win.keyboard.press('Enter');
+  await win.keyboard.type('New paragraph text');
+  await win.keyboard.press('Escape');
+  const para = await S(() => window.__pdfbot.session.active.pages[2].objects.find((o) => o.cover)?.text);
+  check(para === 'Chapter three\nNew paragraph text', `edited two lines as a paragraph (${JSON.stringify(para)})`);
+  await shot('04b-edit-paragraph');
+  await win.keyboard.press('v');
+
   // Organize: rotate page 2, delete page 5, insert a PDF.
   await win.click('#seg-mode [data-mode="organize"]');
   await win.waitForSelector('.otile', { timeout: 5000 });
@@ -170,6 +192,9 @@ try {
   check(pdf.numPages === 6, `saved file has 6 pages (${pdf.numPages})`);
   const t1 = (await (await pdf.getPage(1)).getTextContent()).items.map((i) => i.str).join(' ');
   check(t1.includes('Approved by pdfBot') && t1.includes('First page (edited)') && t1.includes('Page 1 of 6') && t1.includes('DRAFT'), `page 1 text: ${t1.slice(0, 120)}`);
+  check(!t1.replace('Page 1 of 6', '').includes('Page 1'), 'the replaced line is gone from the saved file');
+  const t3 = (await (await pdf.getPage(3)).getTextContent()).items.map((i) => i.str).join(' ');
+  check(t3.includes('Chapter three') && t3.includes('New paragraph text') && !t3.includes('Keep this line'), `page 3 paragraph saved: ${t3.slice(0, 120)}`);
   const rot = (await pdf.getPage(2)).rotate;
   check(rot === 90, `page 2 rotated (${rot})`);
   const fields = await (await pdf.getPage(1)).getAnnotations();

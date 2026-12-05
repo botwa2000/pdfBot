@@ -1,7 +1,7 @@
 // Tool pages: Merge, Split, Pictures to PDF, Compress, Protect / Unlock.
 import { icon } from './icons.js';
-import { $, $$, h, esc, api, toast, busy, formatBytes, plural, baseName, modal } from './util.js';
-import { DocModel, parseRanges, chunk, PAGE_SIZES } from './model.js';
+import { $, $$, esc, api, toast, busy, formatBytes, plural, baseName } from './util.js';
+import { DocModel, parseRanges, chunk } from './model.js';
 import { loadPdf, renderPage } from './engine.js';
 import { askPassword, docFromPdf, pagesFromImages, buildBytes, addDoc, rasterizeDoc, friendly, session } from './docs.js';
 import { enableDragReorder } from './editor.js';
@@ -485,6 +485,3 @@ function pct(a, b) {
   return p > 0 ? `${p}% smaller` : 'not smaller';
 }
 
-void h;
-void modal;
-void PAGE_SIZES;

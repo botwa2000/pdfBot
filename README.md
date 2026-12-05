@@ -5,7 +5,7 @@ A complete PDF editor for Windows that works entirely offline. It uses the same 
 ## Features
 
 **Edit**
-- **Edit existing text**: click any line of text. pdfBot matches its font, size and colour and replaces it.
+- **Edit existing text**: click a line, or drag across several lines to edit a whole paragraph. pdfBot matches the font, size and colour. When you save, the old text is removed from the file itself (it is not just hidden under a white box), so it can no longer be found, selected or copied.
 - **Add text**: pick from the standard PDF fonts or any installed Windows font (embedded on save). Size, bold, italic, underline, alignment, colour, background and opacity are all adjustable.
 - **Colour and markup**: highlight, underline, strike-through, freehand drawing, and shapes (rectangle, ellipse, line, arrow) with outline and fill colours, thickness, opacity and a custom colour picker.
 - **Pictures**: insert, paste or drop JPG/PNG pictures. Move, resize and rotate them.
@@ -34,7 +34,7 @@ A complete PDF editor for Windows that works entirely offline. It uses the same 
 - Watermark, page numbers, headers and footers (`{page}`, `{pages}`, `{date}`, `{title}`, `{file}`, Bates presets).
 - Bookmarks (outline) editor, plus title, author, subject and keywords.
 - Save, save as, save a copy, save pages as PNG/JPEG, export text, and print.
-- Recent documents with thumbnails, favorites, search, list and grid views, and several documents open at once.
+- Recent documents with thumbnails, favorites, search, list and grid views, and several documents open at once. Recent files also appear in the Windows taskbar jump list, and pdfBot can reopen the documents you had open last time.
 - Light and dark themes, keyboard shortcuts for everything, and the `.pdf` file association.
 
 ## Privacy and security

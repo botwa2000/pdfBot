@@ -23,7 +23,6 @@ const DEFAULT_SETTINGS = {
   theme: 'system',
   author: '',
   defaultZoom: 'width',
-  smoothText: true,
   restoreSession: false,
   recentColors: [],
 };
@@ -250,6 +249,19 @@ function kindOfPath(p) {
   return /\.pdf$/i.test(p) ? 'pdf' : /\.(png|jpe?g)$/i.test(p) ? 'image' : null;
 }
 
+/** Adds a PDF to pdfBot's recent list and to Windows' recent items (taskbar jump list). */
+function rememberFile(file, st) {
+  const e = store.touch(file, { size: st.size, mtime: st.mtimeMs });
+  if (process.platform === 'win32') {
+    try {
+      app.addRecentDocument(file);
+    } catch {
+      /* cosmetic */
+    }
+  }
+  return e;
+}
+
 /** Reads a file the user chose. PDFs are remembered in the recent list; pictures are not. */
 function readChosen(file, remember = true) {
   const kind = kindOfPath(file);
@@ -266,7 +278,7 @@ function readChosen(file, remember = true) {
   if (kind === 'pdf' && !sec.isPdf(bytes)) return { name: path.basename(file), error: 'this is not a PDF file' };
   if (kind === 'image' && !sec.isPng(bytes) && !sec.isJpeg(bytes)) return { name: path.basename(file), error: 'this picture is not a PNG or JPEG' };
   const out = { name: path.basename(file), kind, bytes, size: st.size, readOnly: !canWrite(file) };
-  if (kind === 'pdf' && remember) out.id = store.touch(file, { size: st.size, mtime: st.mtimeMs }).id;
+  if (kind === 'pdf' && remember) out.id = rememberFile(file, st).id;
   if (kind === 'image') out.type = sec.isPng(bytes) ? 'png' : 'jpg';
   return out;
 }
@@ -376,7 +388,7 @@ function registerIpc() {
     writeAtomic(file, data);
     rememberDir(file);
     const st = fs.statSync(file);
-    const e = store.touch(file, { size: st.size, mtime: st.mtimeMs });
+    const e = rememberFile(file, st);
     return { id: e.id, name: e.name, size: st.size };
   });
   // Export one file of another type (a page as a picture, the text…).
