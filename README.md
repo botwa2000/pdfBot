@@ -12,6 +12,7 @@ A complete PDF editor for Windows that works entirely offline. It uses the same 
 - **Sign**: draw, type or use a picture of your signature. Saved signatures are remembered.
 - **Stamps**: Approved, Draft, Confidential, a date stamp, and your own custom stamps.
 - **Comments**: real PDF comments that other apps can read, listed in the sidebar.
+- **Links**: drag over text or an area and link it to a web page, an e-mail address or another page.
 - **Whiteout**, and **true redaction**: redacted content is permanently removed from the file, not just covered.
 - **Forms**: fill in text fields, checkboxes, radio buttons and lists. Optionally flatten the form on save.
 - **Find** text, then **Highlight all** or **Redact all** matches.
@@ -23,6 +24,10 @@ A complete PDF editor for Windows that works entirely offline. It uses the same 
 - **Insert** blank pages (any size), pages from other PDFs (choose ranges), or pictures as pages.
 - Drop PDFs or pictures onto an open document to insert them where you drop.
 
+**Recognize text (OCR)**
+- Makes scanned pages searchable, selectable and editable: English, German, French, Spanish, Italian, Russian and Ukrainian, in any combination. Runs offline on your PC.
+- The recognized text is saved in the PDF as an invisible layer, so other apps can search and copy it too.
+
 **Tools**
 - **Merge** PDFs and pictures, choosing page ranges per file, with an optional bookmark per file.
 - **Split** every N pages, by ranges, into single pages, or extract a set of pages.
@@ -33,7 +38,8 @@ A complete PDF editor for Windows that works entirely offline. It uses the same 
 **Document**
 - Watermark, page numbers, headers and footers (`{page}`, `{pages}`, `{date}`, `{title}`, `{file}`, Bates presets).
 - Bookmarks (outline) editor, plus title, author, subject and keywords.
-- Save, save as, save a copy, save pages as PNG/JPEG, export text, and print.
+- Save, save as, save a copy, **save as Word (.docx)** with paragraphs, sizes and bold/italic kept, save pages as PNG/JPEG, export text, and print.
+- **Crash recovery**: unsaved work is kept every 30 seconds. If pdfBot or Windows stops unexpectedly, the next start offers to bring it back.
 - Recent documents with thumbnails, favorites, search, list and grid views, and several documents open at once. Recent files also appear in the Windows taskbar jump list, and pdfBot can reopen the documents you had open last time.
 - Light and dark themes, keyboard shortcuts for everything, and the `.pdf` file association.
 

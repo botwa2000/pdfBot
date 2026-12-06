@@ -197,19 +197,6 @@ export async function pageText(src, index) {
   return p;
 }
 
-/** Plain text of a page (for search and "Export text"). */
-export async function pagePlainText(src, index) {
-  const lines = await pageText(src, index);
-  let out = '';
-  let lastBase = null;
-  for (const l of lines) {
-    if (lastBase !== null) out += Math.abs(l.base - lastBase) > l.size * 0.5 ? '\n' : ' ';
-    out += l.str;
-    lastBase = l.base;
-  }
-  return out;
-}
-
 /** Links on a page (web links and links to other pages) in page space. */
 export async function pageLinks(src, index) {
   const page = await src.pdf.getPage(index + 1);
@@ -301,9 +288,10 @@ export async function preloadAssets(doc) {
 }
 
 /** Paints objects in page space onto ctx (already scaled so 1 unit = 1 point). */
-export function paintObjects(ctx, page, doc, { redactOnly = false } = {}) {
+export function paintObjects(ctx, page, doc, { redactOnly = false, only = null } = {}) {
   for (const o of page.objects) {
     if (redactOnly && o.type !== 'redact') continue;
+    if (only && !only.has(o.type)) continue;
     ctx.save();
     ctx.globalAlpha = o.opacity ?? 1;
     switch (o.type) {
@@ -467,7 +455,8 @@ export async function renderComposite(doc, page, scale, { priority = 0, objects 
   if (objects) {
     nctx.save();
     nctx.scale(k, k);
-    paintObjects(nctx, page, doc);
+    // objects: 'scan' paints only what is part of the page picture (used by OCR).
+    paintObjects(nctx, page, doc, { only: objects === 'scan' ? new Set(['image', 'whiteout', 'redact']) : null });
     nctx.restore();
   }
   const r = pageRotation(page);
@@ -483,7 +472,7 @@ export async function renderComposite(doc, page, scale, { priority = 0, objects 
   octx.rotate((r * Math.PI) / 180);
   octx.drawImage(native, 0, 0);
   octx.restore();
-  if (objects && doc.watermark) {
+  if (objects === true && doc.watermark) {
     octx.save();
     octx.scale(k, k);
     const ds = displaySize(page);

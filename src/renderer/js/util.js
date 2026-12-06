@@ -86,19 +86,30 @@ export function toast(msg, { action = null, ms = 2800 } = {}) {
 }
 
 /** Busy overlay for long jobs (saving, merging, compressing). */
-export async function busy(label, fn) {
+export async function busy(label, fn, { cancel = false } = {}) {
   const el = $('#busy');
   $('#busy-label').textContent = label;
   const bar = $('#busy-bar');
   bar.style.width = '0%';
   bar.parentElement.classList.add('indeterminate');
+  let cancelled = false;
+  $('#busy-foot').hidden = !cancel;
+  $('#busy-note').textContent = '';
+  const stop = $('#busy-cancel');
+  stop.disabled = false;
+  stop.onclick = () => {
+    cancelled = true;
+    stop.disabled = true;
+    $('#busy-note').textContent = 'Stopping…';
+  };
   const t = setTimeout(() => (el.hidden = false), 150);
-  const progress = (done, total) => {
+  const progress = (done, total, note) => {
     bar.parentElement.classList.remove('indeterminate');
     bar.style.width = `${Math.round((done / Math.max(1, total)) * 100)}%`;
+    if (note !== undefined && !cancelled) $('#busy-note').textContent = note;
   };
   try {
-    return await fn(progress);
+    return await fn(progress, () => cancelled);
   } finally {
     clearTimeout(t);
     el.hidden = true;

@@ -2,7 +2,7 @@
 // the unit tests (Node). Libraries come in through `ctx` so this file has no imports:
 //   ctx = { PDFLib, fontkit, loadFont(id, style) → bytes|null, unicodeFont: id|null,
 //           rasterize(page) → { bytes (JPEG), w, h } for redacted pages }
-import { pageRotation, displaySize, displayToNative, parseRanges } from './model.js';
+import { pageRotation, displaySize, displayToNative, parseRanges, ocrKey } from './model.js';
 import { removeGlyphs } from './textedit.js';
 
 const STD = {
@@ -87,13 +87,31 @@ class Fonts {
   }
 }
 
+// Characters each font really has. (Encoding alone can't tell: pdf-lib quietly turns
+// characters a standard font lacks into "?".)
+const charsets = new WeakMap();
 function canEncode(font, text) {
-  try {
-    font.encodeText(text.replace(/\n/g, ''));
-    return true;
-  } catch {
-    return false;
+  if (!charsets.has(font)) {
+    let set = null;
+    try {
+      set = new Set(font.getCharacterSet());
+    } catch {
+      /* unknown: fall back to trying */
+    }
+    charsets.set(font, set);
   }
+  const set = charsets.get(font);
+  const t = text.replace(/\n/g, '');
+  if (!set) {
+    try {
+      font.encodeText(t);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  for (const ch of t) if (!set.has(ch.codePointAt(0))) return false;
+  return true;
 }
 
 function sanitize(font, text) {
@@ -240,6 +258,7 @@ export async function buildPdf(doc, ctx, opts = {}) {
   // 6. Draw everything the user added.
   const total = final.length;
   const date = new Date().toLocaleDateString();
+  const pageRefs = new Map(final.map((f) => [f.model.id, f.page.ref]));
   const wmPages = doc.watermark ? new Set(parseRanges(doc.watermark.pages || 'all', total) || []) : null;
   const hfPages = doc.headerFooter ? new Set(parseRanges(doc.headerFooter.pages || 'all', total) || []) : null;
   for (let i = 0; i < final.length; i++) {
@@ -263,7 +282,10 @@ export async function buildPdf(doc, ctx, opts = {}) {
       }
       covers.forEach((o, k) => counts[k] > 0 && removed.add(o.id));
     }
-    for (const o of p.objects) await drawObject(out, page, p, o, ctx, fonts, { PDFName, PDFHexString, PDFString, BlendMode, LineCapStyle, removed });
+    // Recognized text of scanned pages goes in as invisible text, so the file is searchable.
+    const ocr = doc.ocr?.get(ocrKey(p));
+    if (ocr) await drawOcrText(page, p, ocr, ctx, fonts);
+    for (const o of p.objects) await drawObject(out, page, p, o, ctx, fonts, { PDFName, PDFHexString, PDFString, BlendMode, LineCapStyle, removed, pageRefs });
     if (doc.watermark && wmPages.has(i)) await drawWatermark(page, p, doc.watermark, ctx, fonts);
     if (doc.headerFooter && hfPages.has(i)) await drawHeaderFooter(page, p, doc.headerFooter, ctx, fonts, { n: i + (doc.headerFooter.start || 1), total: total + (doc.headerFooter.start || 1) - 1, title: doc.meta.title, file: doc.name, date });
     if (p.crop) {
@@ -509,11 +531,65 @@ async function drawObject(out, page, p, o, ctx, fonts, L) {
       page.node.addAnnot(out.context.register(annot));
       break;
     }
+    case 'link': {
+      // A real link: a web address, or a page of this document.
+      const a = toPdf(p, o.x, o.y + o.h);
+      const entry = { Type: 'Annot', Subtype: 'Link', Rect: [a.x, a.y, a.x + o.w, a.y + o.h], Border: [0, 0, 0], F: 4 };
+      if (o.url) {
+        entry.A = out.context.obj({ Type: 'Action', S: 'URI', URI: L.PDFString.of(safeUri(o.url)) });
+      } else {
+        const ref = L.pageRefs?.get(o.target);
+        if (!ref) break; // the target page was deleted
+        entry.Dest = [ref, 'Fit'];
+      }
+      page.node.addAnnot(out.context.register(out.context.obj(entry)));
+      break;
+    }
     case 'redact':
       break; // burned into the page picture (step 4)
     default:
       break;
   }
+}
+
+/** Web addresses are written as ASCII (international characters percent-encoded). */
+export function safeUri(url) {
+  return String(url).replace(/[^\x21-\x7e]/g, (c) => encodeURIComponent(c));
+}
+
+/**
+ * OCR words as invisible text (render mode 3), each stretched to the width of the word in the
+ * picture so selecting and searching line up with what is shown. Words under whiteout,
+ * redaction or edited text are left out.
+ */
+async function drawOcrText(page, p, r, ctx, fonts) {
+  const { PDFLib } = ctx;
+  const skip = p.objects.filter((o) => o.type === 'redact' || o.type === 'whiteout' || (o.type === 'text' && o.cover)).map((o) => (o.type === 'text' ? o.cover : o));
+  const frame = { ...p, baseRot: r.rot, rot: 0 };
+  const keys = new Map();
+  const ops = [];
+  for (const l of r.lines) {
+    for (const w of l.words) {
+      const c = displayToNative(frame, w.x + w.w / 2, l.base - l.size * 0.3);
+      if (skip.some((b) => c.x >= b.x && c.x <= b.x + b.w && c.y >= b.y && c.y <= b.y + b.h)) continue;
+      const f = await fonts.get('helv', false, false, w.str);
+      const width = f.font.widthOfTextAtSize(f.text, l.size);
+      if (!width) continue;
+      if (!keys.has(f.font)) keys.set(f.font, page.node.newFontDictionary(f.font.name, f.font.ref));
+      const start = displayToNative(frame, w.x, l.base);
+      const pt = toPdf(p, start.x, start.y);
+      ops.push(
+        PDFLib.beginText(),
+        PDFLib.setFontAndSize(keys.get(f.font), l.size),
+        PDFLib.setTextRenderingMode(PDFLib.TextRenderingMode.Invisible),
+        PDFLib.setCharacterSqueeze(Math.max(1, Math.min(1000, (100 * w.w) / width))),
+        PDFLib.rotateAndSkewTextDegreesAndTranslate(r.rot, 0, 0, pt.x, pt.y),
+        PDFLib.showText(f.font.encodeText(f.text)),
+        PDFLib.endText(),
+      );
+    }
+  }
+  if (ops.length) page.pushOperators(PDFLib.pushGraphicsState(), ...ops, PDFLib.popGraphicsState());
 }
 
 async function drawWatermark(page, p, wm, ctx, fonts) {

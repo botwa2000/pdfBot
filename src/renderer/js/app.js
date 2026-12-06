@@ -3,13 +3,14 @@ import { icon } from './icons.js';
 import { $, $$, esc, api, toast, busy, confirmBox, modal, plural, debounce, store, save, baseName, isMac } from './util.js';
 import { showMenu, closeMenu } from './menu.js';
 import { DocModel, displaySize } from './model.js';
-import { session, onSession, emitSession, initFonts, openResults, addDoc, closeDoc, saveDoc, saveDocAs, exportImages, exportText, printDoc, pagesFromPdf, pagesFromImages, friendly, buildBytes, docFromBytes } from './docs.js';
+import { session, onSession, emitSession, initFonts, openResults, addDoc, closeDoc, saveDoc, saveDocAs, exportImages, exportText, exportWord, recognizeDoc, pagesWithoutText, printDoc, pagesFromPdf, pagesFromImages, friendly, buildBytes, docFromBytes } from './docs.js';
 import { Editor, TOOLS } from './editor.js';
 import { initProps, renderProps } from './props.js';
 import { Organizer } from './organizer.js';
 import { Home } from './home.js';
 import { Tools } from './tools.js';
-import { signatureDialog, customStampDialog, watermarkDialog, headerFooterDialog, propertiesDialog, protectDialog, exportImagesDialog, insertPdfDialog, blankPageDialog } from './dialogs.js';
+import { offerRecovery, startAutosave, autosave } from './recovery.js';
+import { signatureDialog, customStampDialog, watermarkDialog, headerFooterDialog, propertiesDialog, protectDialog, exportImagesDialog, insertPdfDialog, blankPageDialog, ocrDialog } from './dialogs.js';
 
 const state = {
   route: 'home', // home | favorites | doc | tool | settings
@@ -56,6 +57,7 @@ const editor = new Editor(views.editor, {
     const s = await customStampDialog();
     if (s) editor.placeStamp(s);
   },
+  recognize: (ids) => recognizeText(active(), ids),
 });
 
 const propsHooks = {
@@ -382,6 +384,27 @@ async function addSignature() {
   if (url) await editor.placeSignature(url);
 }
 
+/** OCR: asks for languages and pages, then reads the text of the scanned ones. */
+async function recognizeText(doc, pageIds = null) {
+  if (!doc) return;
+  const o = await ocrDialog(doc, pageIds);
+  if (!o) return;
+  let pages = o.pageIds.map((id) => doc.page(id)).filter(Boolean);
+  if (o.skipText) pages = await pagesWithoutText(doc, pages);
+  if (!pages.length) {
+    toast('These pages already have text. Untick “Skip pages that already have text” to read them anyway.', { ms: 6000 });
+    return;
+  }
+  try {
+    const n = await recognizeDoc(doc, pages, o.langs);
+    if (n) toast(`Recognized the text of ${plural(n, 'page')}. You can now search, select and edit it.`, { ms: 6000 });
+    else toast('Text recognition stopped');
+  } catch (e) {
+    console.warn('ocr failed', e);
+    toast(`Text recognition failed: ${friendly(e)}`);
+  }
+}
+
 async function docAction(name) {
   const doc = active();
   if (!doc) return;
@@ -474,11 +497,13 @@ function moreMenu(anchor) {
     { label: 'Save as…', icon: 'save', sub: 'Ctrl+Shift+S', run: () => doSave(doc, true) },
     { label: 'Save a copy…', icon: 'duplicate', run: () => saveDocAs(doc, { copy: true }) },
     { label: 'Save as pictures…', icon: 'image', run: () => exportPictures(doc) },
+    { label: 'Save as Word (.docx)…', icon: 'word', run: () => exportWord(doc).catch((e) => toast(`Couldn't create the Word file: ${friendly(e)}`)) },
     { label: 'Save text as .txt…', icon: 'type', run: () => exportText(doc) },
     { label: 'Show in folder', icon: 'folder', disabled: !doc.fileId, run: () => api.showInFolder(doc.fileId) },
     { label: 'Print…', icon: 'print', sub: 'Ctrl+P', run: () => printDoc(doc) },
     'sep',
     { head: 'Document' },
+    { label: 'Recognize text (OCR)…', icon: 'scan', disabled: doc.readOnlyEdits, run: () => recognizeText(doc) },
     { label: 'Insert pages…', icon: 'plus', run: () => insertMenu(anchor, state.mode === 'edit' ? editor.current + 1 : doc.pages.length) },
     { label: 'Watermark…', icon: 'watermark', run: () => docAction('watermark') },
     { label: 'Header, footer & page numbers…', icon: 'hash', run: () => docAction('headerFooter') },
@@ -923,6 +948,8 @@ api.on('open:files', (results) => openFiles(results));
   initFonts().catch(() => {});
   const last = store('openDocs', []);
   const pending = await api.pending();
+  await offerRecovery((d) => showDoc(d, 'edit'));
+  startAutosave();
   if (session.settings.restoreSession && last.length) {
     const known = new Set((await api.recent()).filter((r) => r.exists).map((r) => r.id));
     const ids = last.filter((id) => known.has(id));
@@ -933,5 +960,5 @@ api.on('open:files', (results) => openFiles(results));
 })();
 
 // Expose a tiny hook for automated UI tests.
-window.__pdfbot = { session, state, editor, organizer, home, tools, go, showDoc, openFiles, setMode };
+window.__pdfbot = { session, state, editor, organizer, home, tools, go, showDoc, openFiles, setMode, autosave };
 

@@ -34,6 +34,11 @@ contextBridge.exposeInMainWorld('pdfbot', {
   openDocLink: invoke('app:openDocLink'),
   log: invoke('app:log'),
   setDirty: invoke('app:setDirty'),
+  recoveryPut: invoke('recovery:put'),
+  recoveryDrop: invoke('recovery:drop'),
+  recoveryList: invoke('recovery:list'),
+  recoveryLoad: invoke('recovery:load'),
+  recoveryClear: invoke('recovery:clear'),
   print: invoke('print:pages'),
   pathForFile: (file) => webUtils.getPathForFile(file),
   on: (channel, fn) => {

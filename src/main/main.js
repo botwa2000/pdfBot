@@ -5,6 +5,7 @@ const { pathToFileURL } = require('url');
 const { app, BrowserWindow, ipcMain, dialog, shell, protocol, net, nativeTheme, Menu, session } = require('electron');
 const sec = require('./security');
 const { Store } = require('./store');
+const { Recovery } = require('./recovery');
 const fonts = require('./fonts');
 
 const { v } = sec;
@@ -34,6 +35,7 @@ const IMAGE_FILTER = { name: 'Pictures', extensions: ['png', 'jpg', 'jpeg'] };
 let win = null;
 let store = null;
 let thumbsDir = '';
+let recovery = null;
 let dirty = false;
 let forceClose = false;
 let pendingOpen = []; // files passed on the command line before the window was ready
@@ -63,6 +65,12 @@ if (!app.requestSingleInstanceLock()) {
 
 app.on('window-all-closed', () => {
   store?.flush();
+  // A normal exit: unsaved changes were saved or deliberately discarded.
+  try {
+    recovery?.clear();
+  } catch {
+    /* ignore */
+  }
   app.quit();
 });
 
@@ -95,6 +103,7 @@ function start() {
   startLog(dataDir);
   store = new Store(path.join(dataDir, 'pdfbot.json'));
   thumbsDir = path.join(dataDir, 'thumbs');
+  recovery = new Recovery(path.join(dataDir, 'recovery'));
   fs.mkdirSync(thumbsDir, { recursive: true, mode: 0o700 });
   nativeTheme.themeSource = settings().theme;
   pendingOpen = argvFiles(process.argv);
@@ -337,6 +346,7 @@ const EXPORT_TYPES = {
   png: { filter: { name: 'PNG picture', extensions: ['png'] }, check: sec.isPng },
   jpg: { filter: { name: 'JPEG picture', extensions: ['jpg'] }, check: sec.isJpeg },
   txt: { filter: { name: 'Text', extensions: ['txt'] }, check: () => true },
+  docx: { filter: { name: 'Word document', extensions: ['docx'] }, check: sec.isZip },
 };
 
 function registerIpc() {
@@ -486,6 +496,12 @@ function registerIpc() {
   handle('app:openDataDir', () => shell.openPath(app.getPath('userData')));
   handle('app:openUrl', (url) => (sec.openExternalSafe(v.str(url, 2000)) ? 'ok' : 'blocked'));
   handle('app:log', (msg) => console.error('[window]', v.str(String(msg), 2000, { allowEmpty: true })));
+  // ----- crash recovery (see recovery.js) -----
+  handle('recovery:put', (key, state, blobs, keep) => recovery.put(key, state, blobs, keep));
+  handle('recovery:drop', (key) => recovery.drop(key));
+  handle('recovery:list', () => recovery.list());
+  handle('recovery:load', (key) => recovery.load(key));
+  handle('recovery:clear', () => recovery.clear());
   handle('app:setDirty', (d) => {
     dirty = v.bool(d);
   });

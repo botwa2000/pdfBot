@@ -1,8 +1,10 @@
 // Open documents: loading files into DocModels, saving, exporting.
 import * as PDFLib from '../vendor/pdf-lib/pdf-lib.esm.min.js';
-import fontkit from '../vendor/fontkit/fontkit.es.min.js';
+import fontkit from '../vendor/fontkit/fontkit.mjs';
 import { DocModel, PAGE_SIZES, displaySize } from './model.js';
-import { loadPdf, pageInfos, outline, rasterizeForRedaction, preloadAssets, setSystemFonts, pagePlainText, renderComposite, canvasToBytes } from './engine.js';
+import { loadPdf, pageInfos, outline, rasterizeForRedaction, preloadAssets, setSystemFonts, pageText, renderComposite, canvasToBytes } from './engine.js';
+import { pageOcr, ocrRectToNative, recognize } from './ocr.js';
+import { buildDocx, toParagraphs } from './docx.js';
 import { buildPdf } from './exporter.js';
 import { coverPng, dropDoc } from './thumbs.js';
 import { api, ask, toast, busy, baseName } from './util.js';
@@ -305,21 +307,85 @@ export async function exportImages(doc, { format = 'png', dpi = 150, pageIds = n
   if (r) toast(`Saved ${r.count} picture${r.count === 1 ? '' : 's'}`, { action: { label: 'Show folder', run: () => api.showDir(r.dir) } });
 }
 
+/**
+ * The text a reader sees on a page: the PDF's own text and recognized (OCR) text, minus
+ * anything under redaction, whiteout or edited lines, plus text the user added.
+ */
+export async function visibleLines(doc, p) {
+  const hidden = p.objects.filter((o) => o.type === 'redact' || o.type === 'whiteout' || (o.type === 'text' && o.cover)).map((o) => (o.type === 'text' ? o.cover : o));
+  const shown = (b) => !hidden.some((r) => b.x < r.x + r.w && b.x + b.w > r.x && b.y < r.y + r.h && b.y + b.h > r.y);
+  const own = p.src ? (await pageText(doc.sources.get(p.src), p.index).catch(() => [])).filter(shown) : [];
+  const r = pageOcr(doc, p);
+  const ocr = r ? r.lines.filter((l) => shown(ocrRectToNative(p, r, l))) : [];
+  const added = p.objects.filter((o) => o.type === 'text' && o.text?.trim()).map((o) => ({
+    str: o.text, x: o.x, y: o.y, w: o.w, h: o.h, base: o.y + (o.size || 12), size: o.size || 12, bold: !!o.bold, italic: !!o.italic, solo: true,
+  }));
+  return [...own, ...ocr, ...added];
+}
+
 /** All text of the document as a .txt file. */
 export async function exportText(doc) {
-  const text = await busy('Reading text…', async () => {
+  const text = await busy('Reading text…', async (progress) => {
     const parts = [];
     for (let i = 0; i < doc.pages.length; i++) {
-      const p = doc.pages[i];
-      const t = p.src ? await pagePlainText(doc.sources.get(p.src), p.index) : '';
-      const added = p.objects.filter((o) => o.type === 'text').map((o) => o.text).join('\n');
-      parts.push(`--- Page ${i + 1} ---\n${[t, added].filter(Boolean).join('\n')}`);
+      const paras = toParagraphs(await visibleLines(doc, doc.pages[i]));
+      parts.push(`--- Page ${i + 1} ---\n${paras.map((q) => q.text).join('\n\n')}`);
+      progress(i + 1, doc.pages.length);
     }
     return parts.join('\n\n');
   });
   const bytes = new TextEncoder().encode(text.replace(/\n/g, '\r\n'));
   const r = await api.exportFile(bytes.length ? bytes : new Uint8Array([32]), `${baseName(doc.name)}.txt`, 'txt');
   if (r) toast(`Saved ${r.name}`);
+}
+
+/** The document as an editable Word file. Pages without text are added as pictures. */
+export async function exportWord(doc) {
+  const { bytes, scans } = await busy('Creating Word document…', async (progress) => {
+    const pages = [];
+    let pics = 0;
+    for (let i = 0; i < doc.pages.length; i++) {
+      const p = doc.pages[i];
+      const paragraphs = toParagraphs(await visibleLines(doc, p));
+      const ds = displaySize(p);
+      let image = null;
+      if (!paragraphs.length) {
+        const c = await renderComposite(doc, p, 150 / 72, { priority: 5, dpr: 1 });
+        if (c) {
+          image = { bytes: await canvasToBytes(c, 'image/jpeg', 0.85), type: 'jpg' };
+          c.width = 0;
+          pics++;
+        }
+      }
+      pages.push({ w: ds.w, h: ds.h, paragraphs, image });
+      progress(i + 1, doc.pages.length);
+    }
+    return { bytes: await buildDocx(pages, { title: doc.meta.title || baseName(doc.name) }), scans: pics };
+  });
+  const r = await api.exportFile(bytes, `${baseName(doc.name)}.docx`, 'docx');
+  if (!r) return;
+  if (scans) toast(`Saved ${r.name}. ${scans === 1 ? '1 page has' : `${scans} pages have`} no text and became pictures — use Recognize text (OCR) first to get editable text.`, { ms: 8000 });
+  else toast(`Saved ${r.name}`);
+}
+
+/** Runs OCR on some pages of a document and keeps the result. Returns the number of pages read. */
+export async function recognizeDoc(doc, pages, langs) {
+  const results = await busy('Recognizing text…', (progress, isCancelled) => recognize(doc, pages, langs, {
+    isCancelled,
+    progress: (done, total) => progress(done, total, `Page ${Math.min(total, Math.floor(done) + 1)} of ${total}`),
+  }), { cancel: true });
+  if (results.size) doc.addOcr(results);
+  return results.size;
+}
+
+/** Pages that have no text of their own (scans). */
+export async function pagesWithoutText(doc, pages) {
+  const out = [];
+  for (const p of pages) {
+    const own = p.src ? await pageText(doc.sources.get(p.src), p.index).catch(() => []) : [];
+    if (own.length < 2) out.push(p);
+  }
+  return out;
 }
 
 /** Prints: renders each page (as shown, with edits) and hands the pictures to the system dialog. */

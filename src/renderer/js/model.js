@@ -18,6 +18,9 @@ export const uid = (p = 'o') => `${p}${Date.now().toString(36)}${(++seq).toStrin
 
 export const clone = (x) => (typeof structuredClone === 'function' ? structuredClone(x) : JSON.parse(JSON.stringify(x)));
 
+/** Key under which a page's OCR result is stored: the underlying page, not its position. */
+export const ocrKey = (p) => (p.src ? `${p.src}:${p.index}` : p.id);
+
 /** Total rotation shown on screen for a page (0/90/180/270). */
 export const pageRotation = (p) => (((p.baseRot || 0) + (p.rot || 0)) % 360 + 360) % 360;
 
@@ -75,6 +78,28 @@ export function parseRanges(text, count) {
     } else return null;
   }
   return out.length ? out : null;
+}
+
+/**
+ * Where a link goes, from what the user typed: a page number, an e-mail address or a web
+ * address (https:// is added when missing). Returns { page } or { url }, or null if unusable.
+ */
+export function parseLinkTarget(text, pageCount) {
+  const s = String(text || '').trim();
+  if (/^\d+$/.test(s)) {
+    const n = +s;
+    return n >= 1 && n <= pageCount ? { page: n } : null;
+  }
+  if (/^[^\s@/:]+@[^\s@/]+\.[a-z]{2,}$/i.test(s)) return { url: `mailto:${s}` };
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(s) ? s : `https://${s}`;
+  try {
+    const u = new URL(withScheme);
+    if (u.protocol === 'mailto:') return /@/.test(u.pathname) ? { url: u.href } : null;
+    if (!['http:', 'https:'].includes(u.protocol) || !u.hostname.includes('.')) return null;
+    return { url: u.href };
+  } catch {
+    return null;
+  }
 }
 
 /** Turns sorted 0-based indices back into a compact "1-3, 5" text. */
@@ -173,6 +198,9 @@ export class DocModel {
     this.headerFooter = null;
     this.flattenForms = false;
     this.bookmarks = null; // null = keep the original outline
+    // Recognized text of scanned pages (see ocr.js). Not part of undo: it describes the
+    // pages' pictures, it doesn't change them.
+    this.ocr = new Map();
     this.undoStack = [];
     this.redoStack = [];
     this.stateId = 0;
@@ -194,6 +222,14 @@ export class DocModel {
   markUnsaved() {
     this.savedStateId = -1;
     this.emit({});
+  }
+
+  /** Stores OCR results (Map key → result). The document then has something to save. */
+  addOcr(results) {
+    for (const [k, r] of results) this.ocr.set(k, r);
+    this.ocrRev = (this.ocrRev || 0) + 1;
+    this.savedStateId = -1;
+    this.emit({ ocr: true });
   }
 
   on(fn) {

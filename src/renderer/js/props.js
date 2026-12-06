@@ -102,7 +102,12 @@ export function renderProps(ed, hooks) {
         <p class="pp-hint">${esc(o.author || 'You')} · ${esc(new Date(o.date || Date.now()).toLocaleString())}. Saved as a real PDF comment other apps can read.</p>
         ${colorRow('color', o.color, { label: 'Colour', palette: ['#f5c400', '#ff8a65', '#81c784', '#64b5f6', '#ba68c8', '#e0e0e0'] })}`;
     } else if (o.type === 'whiteout') body = colorRow('fill', o.fill || '#ffffff', { label: 'Fill', palette: ['#ffffff', '#f6f7f9', '#fffde7', '#000000'] }) + '<p class="pp-hint">Covers what is underneath. To remove text from the file for good, use Redact.</p>';
-    else if (o.type === 'redact') body = `<p class="pp-note warn">${icon('shield', 16)}<span>This area is blacked out when you save. The text and pictures under it are removed from the file and can't be recovered.</span></p>`;
+    else if (o.type === 'link') {
+      const where = o.url ? o.url.replace(/^mailto:/i, '') : `Page ${ed.doc.pageIndex(o.target) + 1}`;
+      body = `<div class="pp-row"><span class="pp-l">Goes to</span><strong class="ellipsis" title="${esc(where)}">${esc(o.url || ed.doc.pageIndex(o.target) >= 0 ? where : 'a deleted page')}</strong></div>
+        <div class="pp-row"><button class="btn-outline btn-sm" id="pp-link">${icon('link', 15)}Change…</button></div>
+        <p class="pp-hint">A clickable area in the saved PDF. The dashed outline only shows in pdfBot.</p>`;
+    } else if (o.type === 'redact') body = `<p class="pp-note warn">${icon('shield', 16)}<span>This area is blacked out when you save. The text and pictures under it are removed from the file and can't be recovered.</span></p>`;
     const b = objectBox(o);
     body += `<p class="pp-hint">Position ${Math.round(b.x)}, ${Math.round(b.y)} · ${Math.round(b.w)} × ${Math.round(b.h)} pt</p>`;
     html += section(title, body);
@@ -130,6 +135,7 @@ export function renderProps(ed, hooks) {
       whiteout: 'Drag over an area to cover it.',
       redact: 'Drag over anything that must be removed for good. You can also use Find → Redact all.',
       crop: 'Drag over the part of the page to keep.',
+      link: 'Drag over text or an area, then enter a web address, an e-mail address or a page number.',
     }[ed.tool];
     if (t && ed.tool !== 'select') {
       let body = `<p class="pp-hint">${esc(hint || '')}</p>`;
@@ -264,6 +270,11 @@ function wire(ed, el, kind, found, hooks) {
   if (stampSub) stampSub.oninput = () => ed.change('Edit stamp', () => (o.sub = stampSub.value), { merge: `stampsub:${o.id}` });
   const note = $('#prop-note', el);
   if (note) note.oninput = () => ed.change('Edit comment', () => (o.text = note.value), { merge: `note:${o.id}` });
+  const lnk = $('#pp-link', el);
+  if (lnk) lnk.onclick = async () => {
+    const t = await ed.askLinkTarget(o);
+    if (t) ed.change('Change link', () => Object.assign(ed.doc.findObject(o.id)?.obj || {}, t));
+  };
   const rot = $('#pp-rot', el);
   if (rot) rot.onclick = () => ed.change('Rotate', () => {
     const cx = o.x + o.w / 2;

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { makeSample, PDFLib, GREY_JPEG, pdfjsLib } from './unit/helpers.mjs';
+import { makeSample, PDFLib, GREY_JPEG, pdfjsLib, unzip } from './unit/helpers.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tmp = path.join(root, 'test', '.tmp');
@@ -27,18 +27,23 @@ const check = (cond, msg) => {
   if (!cond) failures++;
 };
 
-const app = await electron.launch({
-  args: [root, sample],
-  env: { ...process.env, PDFBOT_DATA_DIR: dataDir, PDFBOT_NO_CLOSE_PROMPT: '1' },
-});
-const win = await app.firstWindow();
 const errors = [];
-win.on('console', (m) => {
-  if (m.type() === 'error' || m.type() === 'warning') errors.push(`${m.type()}: ${m.text()}`);
-});
-win.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
-await win.setViewportSize({ width: 1440, height: 900 }).catch(() => {});
-await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1440, 900));
+let app;
+let win;
+async function launch(args) {
+  app = await electron.launch({
+    args: [root, ...args],
+    env: { ...process.env, PDFBOT_DATA_DIR: dataDir, PDFBOT_NO_CLOSE_PROMPT: '1' },
+  });
+  win = await app.firstWindow();
+  win.on('console', (m) => {
+    if (m.type() === 'error' || m.type() === 'warning') errors.push(`${m.type()}: ${m.text()}`);
+  });
+  win.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+  await win.setViewportSize({ width: 1440, height: 900 }).catch(() => {});
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1440, 900));
+}
+await launch([sample]);
 
 const shot = async (name) => {
   await win.waitForTimeout(350);
@@ -276,6 +281,105 @@ try {
   await win.click('.dlg-ok');
   await win.waitForTimeout(500);
   check(await S(() => window.__pdfbot.session.active.pages.some((p) => p.objects.some((o) => o.type === 'image'))), 'placed a signature');
+
+  // A scanned page (a picture of text) → Recognize text (OCR) in English and Russian.
+  await S(async () => {
+    const { pagesFromImages, addDoc } = await import('./js/docs.js');
+    const { DocModel } = await import('./js/model.js');
+    const c = document.createElement('canvas');
+    c.width = 1240;
+    c.height = 1754;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = '#111';
+    g.font = '52px Arial, "DejaVu Sans", sans-serif';
+    g.fillText('Invoice number 4711', 120, 220);
+    g.fillText('Счёт оплачен полностью', 120, 330);
+    g.font = '36px Arial, "DejaVu Sans", sans-serif';
+    g.fillText('Thank you for your business.', 120, 440);
+    const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+    const doc = new DocModel({ name: 'Scan.pdf' });
+    doc.pages = await pagesFromImages(doc, [{ bytes: new Uint8Array(await blob.arrayBuffer()), type: 'png', name: 'scan.png' }], { fit: 'a4' });
+    doc.markUnsaved();
+    addDoc(doc);
+    window.__pdfbot.showDoc(doc, 'edit');
+  });
+  await win.waitForTimeout(600);
+  await S(() => { window.__pdfbot.editor.hooks.recognize([window.__pdfbot.session.active.pages[0].id]); });
+  await win.waitForSelector('.ocr-langs');
+  await win.check('.ocr-langs input[value="rus"]');
+  await shot('18-ocr-dialog');
+  await win.click('.dlg-ok');
+  await win.waitForFunction(() => window.__pdfbot.session.active.ocr.size === 1, null, { timeout: 120000 });
+  const ocrText = await S(() => [...window.__pdfbot.session.active.ocr.values()][0].lines.map((l) => l.str).join(' | '));
+  check(/Invoice/.test(ocrText) && /4711/.test(ocrText) && /оплачен/.test(ocrText), `recognized English and Russian text (${ocrText})`);
+  await win.keyboard.press('Control+f');
+  await win.fill('#find-input', 'invoice');
+  await win.waitForFunction(() => /1 of 1/.test(document.querySelector('#find-count')?.textContent || ''), null, { timeout: 5000 }).catch(() => {});
+  check(/1 of 1/.test(await win.textContent('#find-count')), `find works in recognized text (${await win.textContent('#find-count')})`);
+  await win.keyboard.press('Escape');
+  await win.keyboard.press('e');
+  await win.waitForFunction(() => document.querySelectorAll('.pg .tl').length >= 3, null, { timeout: 5000 }).catch(() => {});
+  check(await S(() => document.querySelectorAll('.pg .tl').length >= 3), 'recognized lines can be edited with Edit text');
+  await shot('19-ocr-edit-text');
+
+  // Link tool: drag an area, type a web address.
+  await win.keyboard.press('j');
+  const sp = await (await win.$('.pg')).boundingBox();
+  await win.mouse.move(sp.x + 80, sp.y + 300);
+  await win.mouse.down();
+  await win.mouse.move(sp.x + 300, sp.y + 340, { steps: 5 });
+  await win.mouse.up();
+  await win.waitForSelector('#ask-input', { state: 'visible' });
+  await win.fill('#ask-input', 'example.com/pay');
+  await win.click('#ask-ok');
+  const link = await S(() => window.__pdfbot.session.active.pages[0].objects.find((o) => o.type === 'link'));
+  check(link?.url === 'https://example.com/pay', `added a link (${link?.url})`);
+  await shot('20-link');
+  await win.keyboard.press('v');
+
+  // The saved file is searchable and has the link.
+  const scanPdf = await S(async () => {
+    const { buildBytes } = await import('./js/docs.js');
+    return [...(await buildBytes(window.__pdfbot.session.active))];
+  });
+  const sp1 = await (await pdfjs.getDocument({ data: Uint8Array.from(scanPdf), isEvalSupported: false, verbosity: 0 }).promise).getPage(1);
+  const scanText = (await sp1.getTextContent()).items.map((i) => i.str).join(' ');
+  check(/Invoice/.test(scanText) && /оплачен/.test(scanText), `saved scan is searchable: ${scanText.slice(0, 80)}`);
+  check((await sp1.getAnnotations()).some((a) => a.subtype === 'Link' && a.url === 'https://example.com/pay'), 'saved scan has the link');
+
+  // Save as Word (the save dialog is answered in the main process).
+  const docxFile = path.join(tmp, 'Scan.docx');
+  await app.evaluate(({ dialog }, file) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath: file });
+  }, docxFile);
+  await S(async () => {
+    const { exportWord } = await import('./js/docs.js');
+    await exportWord(window.__pdfbot.session.active);
+  });
+  const docx = unzip(fs.readFileSync(docxFile));
+  const wordXml = docx.get('word/document.xml')?.toString('utf8') || '';
+  check(/Invoice number 4711/.test(wordXml) && /оплачен/.test(wordXml), 'Word export has the recognized text');
+
+  // Crash recovery: autosave, kill the app, start again, recover.
+  await S(() => window.__pdfbot.autosave());
+  const recDir = path.join(dataDir, 'recovery');
+  check(fs.existsSync(recDir) && fs.readdirSync(recDir).length >= 1, `unsaved documents written for recovery (${fs.existsSync(recDir) ? fs.readdirSync(recDir).length : 0})`);
+  app.process().kill('SIGKILL');
+  await new Promise((r) => setTimeout(r, 800));
+  await launch([]);
+  await win.waitForSelector('#confirm[open]', { timeout: 20000 });
+  await shot('21-recover-prompt');
+  await win.click('#confirm-ok');
+  await win.waitForFunction(() => window.__pdfbot.session.docs.some((d) => d.name === 'Scan.pdf'), null, { timeout: 20000 });
+  const rec = await S(() => {
+    const d = window.__pdfbot.session.docs.find((x) => x.name === 'Scan.pdf');
+    return { dirty: d.dirty, ocr: d.ocr.size, link: d.pages[0].objects.some((o) => o.type === 'link'), image: d.pages[0].objects.some((o) => o.type === 'image') };
+  });
+  check(rec.dirty && rec.ocr === 1 && rec.link && rec.image, `recovered the scan with its text and link (${JSON.stringify(rec)})`);
+  await win.waitForTimeout(600);
+  await shot('22-recovered');
 } catch (e) {
   failures++;
   console.log('FAIL', e.stack || e);

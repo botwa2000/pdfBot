@@ -4,6 +4,7 @@ import { $, $$, h, esc, api, modal, toast, store, save, formatBytes, plural } fr
 import { displaySize, PAGE_SIZES, parseRanges } from './model.js';
 import { STD_FONTS, canvasToBytes } from './engine.js';
 import { session } from './docs.js';
+import { OCR_LANGS } from './ocr.js';
 
 const fontSelect = (id, cur) => `<select id="${id}">${Object.entries(STD_FONTS).map(([k, f]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(f.name)}</option>`).join('')}${session.fonts.map((f) => `<option value="${f.id}"${f.id === cur ? ' selected' : ''}>${esc(f.name)}</option>`).join('')}</select>`;
 
@@ -421,6 +422,32 @@ export async function exportImagesDialog(doc, preselected = null) {
       const idx = parseRanges(pages, doc.pages.length);
       if (!idx) return note('Pages: use “all” or numbers like 1-3, 5'), false;
       return { format: $('#ex-fmt [aria-pressed="true"]', body).dataset.v, dpi: +$('#ex-dpi [aria-pressed="true"]', body).dataset.v, pageIds: idx.map((i) => doc.pages[i].id) };
+    },
+  });
+}
+
+/** Text recognition: languages, pages, and whether to skip pages that already have text. */
+export async function ocrDialog(doc, preselected = null) {
+  const saved = store('ocrLangs', ['eng']);
+  return modal({
+    title: 'Recognize text (OCR)',
+    ok: 'Recognize',
+    build: (body) => {
+      body.innerHTML = `
+        <p class="pp-hint">Reads the text of scanned pages so you can search, select, copy and edit it, and saves it in the PDF. Everything happens on this PC.</p>
+        <fieldset class="ocr-langs"><legend>Languages in the document</legend>
+          ${OCR_LANGS.map((l) => `<label class="check"><input type="checkbox" value="${l.id}" ${saved.includes(l.id) ? 'checked' : ''}> ${esc(l.label)}</label>`).join('')}
+        </fieldset>
+        <label class="field">Pages<input id="ocr-pages" value="${preselected ? esc(rangesOf(doc, preselected)) : 'all'}" placeholder="all, or e.g. 1-3, 5"></label>
+        <label class="check"><input type="checkbox" id="ocr-skip" checked> Skip pages that already have text</label>`;
+    },
+    onOk: (body, note) => {
+      const langs = $$('.ocr-langs input:checked', body).map((i) => i.value);
+      if (!langs.length) return note('Choose at least one language'), false;
+      const idx = parseRanges($('#ocr-pages', body).value.trim() || 'all', doc.pages.length);
+      if (!idx) return note('Pages: use “all” or numbers like 1-3, 5'), false;
+      save('ocrLangs', langs);
+      return { langs, pageIds: idx.map((i) => doc.pages[i].id), skipText: $('#ocr-skip', body).checked };
     },
   });
 }

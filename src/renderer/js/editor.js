@@ -3,11 +3,14 @@
 import { icon } from './icons.js';
 import { $, $$, h, esc, api, toast, store, save, clamp, debounce, ask, confirmBox } from './util.js';
 import { showMenu } from './menu.js';
-import { DocModel, clone, uid, pageRotation, displaySize, displayToNative, nativeToDisplay, objectBox, moveObject, resizeObject } from './model.js';
+import { DocModel, clone, uid, pageRotation, displaySize, displayToNative, nativeToDisplay, objectBox, moveObject, resizeObject, parseLinkTarget } from './model.js';
 import { renderPage, AnnotationMode, pageText, pageLinks, pageFields, destIndex, fontCss, STD_FONTS } from './engine.js';
 import { inkPath, arrowHead, LINE_HEIGHT } from './exporter.js';
 import { thumbUrl } from './thumbs.js';
 import { session, addImageAsset, imageToPng } from './docs.js';
+import { pageOcr, editableOcrLines, ocrHits } from './ocr.js';
+
+const TEXT_TOOLS = ['edittext', 'highlight', 'underline', 'strike'];
 
 export const TOOLS = [
   { id: 'select', label: 'Select', icon: 'cursor', key: 'v', tip: 'Select, move and resize (V)' },
@@ -26,6 +29,7 @@ export const TOOLS = [
   { id: 'signature', label: 'Sign', icon: 'signature', key: 's', tip: 'Add your signature (S)', action: true },
   { id: 'stamp', label: 'Stamp', icon: 'stamp', key: 'm', tip: 'Approved, Draft, Confidential… (M)', menu: true },
   { id: 'note', label: 'Comment', icon: 'note', key: 'n', tip: 'Click to add a comment (N)' },
+  { id: 'link', label: 'Link', icon: 'link', key: 'j', tip: 'Drag over an area to link it to a web page or another page (J)' },
   'sep',
   { id: 'whiteout', label: 'Whiteout', icon: 'whiteout', key: 'w', tip: 'Cover something with white (W)' },
   { id: 'redact', label: 'Redact', icon: 'redact', key: 'x', tip: 'Black out and permanently remove content (X)' },
@@ -315,6 +319,7 @@ export class Editor {
       this.hooks.headerChanged();
       return;
     }
+    if (e.ocr && TEXT_TOOLS.includes(this.tool)) for (const f of this.frames.values()) if (f._visible) this.loadTextLayer(f, f._page);
     const key = this.doc.pages.map((p) => `${p.id}:${pageRotation(p)}:${p.w}x${p.h}`).join(',');
     if (key !== this.layoutKey) this.relayout(this.current);
     else this.refreshOverlays();
@@ -491,6 +496,7 @@ export class Editor {
       c.fillRect(0, 0, 2, 2);
       f._painted = key;
       f._painting = null;
+      if (TEXT_TOOLS.includes(this.tool)) this.loadTextLayer(f, p);
       return;
     }
     const src = this.doc.sources.get(p.src);
@@ -513,7 +519,7 @@ export class Editor {
       f._painting = null;
       if (ok) f._painted = key;
     }
-    if (this.tool === 'edittext' || this.tool === 'highlight' || this.tool === 'underline' || this.tool === 'strike') this.loadTextLayer(f, p);
+    if (TEXT_TOOLS.includes(this.tool)) this.loadTextLayer(f, p);
   }
 
   unpaintFrame(f) {
@@ -724,10 +730,14 @@ export class Editor {
     f._linkData = links;
   }
 
+  /** Lines of text that can be clicked (edit text) or dragged over (highlight): the page's own and OCR text. */
   async loadTextLayer(f, p) {
-    if (!p.src || f._textBuilt) return;
+    const ocr = pageOcr(this.doc, p);
+    if (f._textBuilt && f._textOcr === ocr) return;
     f._textBuilt = true;
-    const lines = await pageText(this.doc.sources.get(p.src), p.index).catch(() => []);
+    f._textOcr = ocr;
+    const own = p.src ? await pageText(this.doc.sources.get(p.src), p.index).catch(() => []) : [];
+    const lines = [...own, ...editableOcrLines(this.doc, p)];
     f._lines = lines;
     $('.pg-text', f).innerHTML = lines.map((l, i) => `<div class="tl" data-line="${i}" style="left:${l.x}px;top:${l.y}px;width:${l.w}px;height:${l.h}px"></div>`).join('');
   }
@@ -788,7 +798,7 @@ export class Editor {
     this.tool = id;
     for (const b of $$('[data-tool]', this.root)) b.setAttribute('aria-pressed', String(b.dataset.tool === id));
     this.stage.dataset.tool = id === 'shape' ? `shape-${this.shape}` : id;
-    if (['edittext', 'highlight', 'underline', 'strike'].includes(id)) for (const f of this.frames.values()) if (f._visible && f._page.src) this.loadTextLayer(f, f._page);
+    if (TEXT_TOOLS.includes(id)) for (const f of this.frames.values()) if (f._visible) this.loadTextLayer(f, f._page);
     if (id !== 'select') this.select([]);
     this.refreshProps();
   }
@@ -888,7 +898,7 @@ export class Editor {
         const o = p.objects.find((x) => x.id === hit.dataset.id);
         if (o?.type === 'text') return this.startEditing(o.id);
       }
-      if (p.src && !f._lines?.length) toast('No editable text here — this page may be a scan. Use Add text instead.');
+      if (!f._lines?.length && !pageOcr(this.doc, p)) toast('No text here — this page may be a scan. Recognize its text to edit it.', { ms: 7000, action: { label: 'Recognize text', run: () => this.hooks.recognize?.([p.id]) } });
       return;
     }
     if (this.tool === 'text') {
@@ -1077,6 +1087,9 @@ export class Editor {
         case 'redact':
           Object.assign(temp, { type: 'redact', x: x0, y: y0, w: bw, h: bh });
           break;
+        case 'link':
+          Object.assign(temp, { type: 'link', x: x0, y: y0, w: bw, h: bh, url: '' });
+          break;
         case 'crop':
           Object.assign(temp, { type: '_crop', x: x0, y: y0, w: bw, h: bh });
           p.crop = { x: x0, y: y0, w: bw, h: bh };
@@ -1112,6 +1125,14 @@ export class Editor {
         this.setTool('select');
         return;
       }
+      if (tool === 'link') {
+        this.askLinkTarget(obj).then((t) => {
+          if (!t) return this.renderOverlay(p, true);
+          const o = this.change('Add link', () => this.doc.addObject(p.id, { ...obj, ...t }));
+          if (o) this.select([o.id]);
+        });
+        return;
+      }
       if (tool === 'redact' && !store('redactInfo', false)) {
         save('redactInfo', true);
         toast('Redacted areas are removed for good when you save: the page becomes a picture there and the text under the box is deleted.', { ms: 7000 });
@@ -1119,6 +1140,19 @@ export class Editor {
       const o = this.change(labelFor(obj.type), () => this.doc.addObject(p.id, obj));
       if (o && ['rect', 'ellipse', 'line', 'arrow', 'whiteout'].includes(o.type)) this.select([o.id]);
     });
+  }
+
+  /** Asks where a link goes: a web address, an e-mail address or a page number. */
+  async askLinkTarget(o = {}) {
+    const cur = o.url ? o.url.replace(/^mailto:/i, '') : o.target ? String(this.doc.pageIndex(o.target) + 1) : '';
+    const v = await ask({ title: o.id ? 'Change link' : 'Add link', label: 'Web address, e-mail address, or page number', placeholder: 'https://example.com  ·  name@example.com  ·  3', value: cur, ok: o.id ? 'Save' : 'Add link' });
+    if (v === null || !v.trim()) return null;
+    const t = parseLinkTarget(v, this.doc.pages.length);
+    if (!t) {
+      toast('Enter a web address (like example.com), an e-mail address, or a page number');
+      return null;
+    }
+    return t.page ? { url: '', target: this.doc.pages[t.page - 1].id } : { url: t.url, target: null };
   }
 
   addTextAt(p, pt) {
@@ -1582,8 +1616,8 @@ export class Editor {
     const hits = [];
     for (const p of this.doc.pages) {
       if (this.find.q !== q) return;
-      if (!p.src) continue;
-      const lines = await pageText(this.doc.sources.get(p.src), p.index).catch(() => []);
+      for (const r of ocrHits(this.doc, p, needle)) hits.push({ page: p.id, ...r });
+      const lines = p.src ? await pageText(this.doc.sources.get(p.src), p.index).catch(() => []) : [];
       for (const l of lines) {
         const hay = l.str.toLocaleLowerCase();
         let i = hay.indexOf(needle);
@@ -1851,7 +1885,7 @@ function fill(t, v) {
 export function labelFor(type) {
   return {
     text: 'Text', highlight: 'Highlight', underline: 'Underline', strike: 'Strikethrough', ink: 'Drawing', rect: 'Rectangle', ellipse: 'Ellipse',
-    line: 'Line', arrow: 'Arrow', image: 'Picture', stamp: 'Stamp', note: 'Comment', whiteout: 'Whiteout', redact: 'Redaction',
+    line: 'Line', arrow: 'Arrow', image: 'Picture', stamp: 'Stamp', note: 'Comment', whiteout: 'Whiteout', redact: 'Redaction', link: 'Link',
   }[type] || 'Object';
 }
 
@@ -1874,6 +1908,8 @@ function svgFor(o) {
       return `<ellipse ${id} class="hitbox" cx="${n(o.x + o.w / 2)}" cy="${n(o.y + o.h / 2)}" rx="${n(Math.abs(o.w / 2))}" ry="${n(Math.abs(o.h / 2))}" fill="${o.fill || 'none'}" stroke="${o.stroke || 'none'}" stroke-width="${o.width ?? 2}" opacity="${op}"/>`;
     case 'whiteout':
       return `<rect ${id} class="hitbox" x="${n(o.x)}" y="${n(o.y)}" width="${n(o.w)}" height="${n(o.h)}" fill="${o.fill || '#fff'}"/>`;
+    case 'link':
+      return `<rect ${id} class="hitbox link" x="${n(o.x)}" y="${n(o.y)}" width="${n(o.w)}" height="${n(o.h)}"/>`;
     case 'redact':
       return `<rect ${id} class="hitbox redact" x="${n(o.x)}" y="${n(o.y)}" width="${n(o.w)}" height="${n(o.h)}" fill="url(#rd)"/>`;
     case 'line':
