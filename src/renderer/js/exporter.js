@@ -77,12 +77,19 @@ class Fonts {
           this.out.registerFontkit(this.ctx.fontkit);
           this.registered = true;
         }
-        let font;
+        // Subsetting keeps files small; a font fontkit can't subset is embedded whole.
+        let subset = true;
         try {
-          font = await this.out.embedFont(bytes, { subset: true });
+          // Try it on a scratch document first: a failure would otherwise only show when saving.
+          const probe = await PDFLib.PDFDocument.create();
+          probe.registerFontkit(this.ctx.fontkit);
+          const f = await probe.embedFont(bytes, { subset: true });
+          f.encodeText('Aa1');
+          await f.embed();
         } catch {
-          font = await this.out.embedFont(bytes, { subset: false });
+          subset = false;
         }
+        const font = await this.out.embedFont(bytes, { subset });
         const asc = font.heightAtSize(1, { descender: false });
         const desc = Math.max(0, font.heightAtSize(1) - asc);
         entry = { font, asc: asc || 0.9, desc: desc || 0.22 };

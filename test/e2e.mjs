@@ -396,6 +396,8 @@ try {
 } catch (e) {
   failures++;
   console.log('FAIL', e.stack || e);
+  const note = await win?.textContent('#toast').catch(() => '');
+  if (note) console.log('     message on screen:', note);
   await shot('zz-failure').catch(() => {});
 } finally {
   const relevant = errors.filter((e) => !/Autofill|DevTools|Electron Security Warning/.test(e));

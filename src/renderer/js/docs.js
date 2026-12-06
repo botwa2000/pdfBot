@@ -64,7 +64,15 @@ export function exportCtx(doc) {
 /** The finished PDF bytes of a document (or of some of its pages). */
 export async function buildBytes(doc, opts = {}) {
   await preloadAssets(doc);
-  return buildPdf(doc, exportCtx(doc), opts);
+  const ctx = exportCtx(doc);
+  try {
+    return await buildPdf(doc, ctx, opts);
+  } catch (e) {
+    // A symbol font that can't be embedded must not stop the save: retry without it.
+    if (!ctx.unicodeFonts.includes('segoesymbol')) throw e;
+    console.warn('save failed, retrying without the symbol font:', e?.message || e);
+    return buildPdf(doc, { ...ctx, unicodeFonts: ctx.unicodeFonts.filter((id) => id !== 'segoesymbol') }, opts);
+  }
 }
 
 export function askPassword(name, wrong) {
