@@ -21,6 +21,7 @@ const WINDOWS_FONTS = [
   ['couriernew', 'Courier New', 'Courier New', ['cour.ttf', 'courbd.ttf', 'couri.ttf', 'courbi.ttf']],
   ['consolas', 'Consolas', 'Consolas', ['consola.ttf', 'consolab.ttf', 'consolai.ttf', 'consolaz.ttf']],
   ['comic', 'Comic Sans MS', 'Comic Sans MS', ['comic.ttf', 'comicbd.ttf', 'comici.ttf', 'comicz.ttf']],
+  ['segoesymbol', 'Segoe UI Symbol', 'Segoe UI Symbol', ['seguisym.ttf', null, null, null]],
   ['segoescript', 'Segoe Script', 'Segoe Script', ['segoesc.ttf', 'segoescb.ttf', null, null]],
   ['inkfree', 'Ink Free', 'Ink Free', ['Inkfree.ttf', null, null, null]],
 ].map(([id, name, css, files]) => ({ id, name, css, files: files.map((f) => f && path.join(WIN, f)) }));

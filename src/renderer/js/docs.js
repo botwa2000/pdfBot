@@ -37,10 +37,9 @@ export async function initFonts() {
   setSystemFonts(session.fonts);
 }
 
-/** The best installed font for text the standard PDF fonts can't show. */
-function unicodeFont() {
-  for (const id of ['segoe', 'arial', 'calibri', 'dejavu', 'liberation', 'macarial']) if (session.fonts.some((f) => f.id === id)) return id;
-  return null;
+/** Installed fonts for text the standard PDF fonts can't show, best first (symbols last). */
+function unicodeFonts() {
+  return ['segoe', 'arial', 'calibri', 'dejavu', 'liberation', 'macarial', 'segoesymbol'].filter((id) => session.fonts.some((f) => f.id === id));
 }
 
 const fontBytes = new Map();
@@ -55,7 +54,8 @@ export function exportCtx(doc) {
     PDFLib,
     fontkit,
     assets: doc.assets,
-    unicodeFont: unicodeFont(),
+    unicodeFont: unicodeFonts()[0] || null,
+    unicodeFonts: unicodeFonts(),
     loadFont,
     rasterize: (page) => rasterizeForRedaction(doc, page),
   };

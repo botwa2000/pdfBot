@@ -1,6 +1,7 @@
 // Builds the finished PDF from a DocModel with pdf-lib. Runs in the window (sandboxed) and in
 // the unit tests (Node). Libraries come in through `ctx` so this file has no imports:
 //   ctx = { PDFLib, fontkit, loadFont(id, style) → bytes|null, unicodeFont: id|null,
+//           unicodeFonts: [id] (fallbacks tried in order, e.g. a symbol font last),
 //           rasterize(page) → { bytes (JPEG), w, h } for redacted pages }
 import { pageRotation, displaySize, displayToNative, parseRanges, ocrKey } from './model.js';
 import { removeGlyphs } from './textedit.js';
@@ -47,8 +48,15 @@ class Fonts {
     let f = await this.load(key || 'helv', style);
     if (!canEncode(f.font, text)) {
       // Characters outside the standard PDF fonts (Greek, Cyrillic, CJK, emoji…): use a system font.
-      const u = this.ctx.unicodeFont ? await this.load(this.ctx.unicodeFont, style) : null;
-      if (u && canEncode(u.font, text)) f = u;
+      let found = null;
+      for (const id of this.ctx.unicodeFonts || (this.ctx.unicodeFont ? [this.ctx.unicodeFont] : [])) {
+        const u = await this.load(id, style);
+        if (canEncode(u.font, text)) {
+          found = u;
+          break;
+        }
+      }
+      if (found) f = found;
       else return { ...f, text: sanitize(f.font, text) };
     }
     return { ...f, text };

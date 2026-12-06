@@ -31,10 +31,19 @@ const errors = [];
 let app;
 let win;
 async function launch(args) {
-  app = await electron.launch({
-    args: [root, ...args],
-    env: { ...process.env, PDFBOT_DATA_DIR: dataDir, PDFBOT_NO_CLOSE_PROMPT: '1' },
-  });
+  // After a simulated crash Windows may need a moment to release the old instance.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      app = await electron.launch({
+        args: [root, ...args],
+        env: { ...process.env, PDFBOT_DATA_DIR: dataDir, PDFBOT_NO_CLOSE_PROMPT: '1' },
+      });
+      break;
+    } catch (e) {
+      if (attempt >= 4) throw e;
+      await new Promise((r) => setTimeout(r, 1500 * attempt));
+    }
+  }
   win = await app.firstWindow();
   win.on('console', (m) => {
     if (m.type() === 'error' || m.type() === 'warning') errors.push(`${m.type()}: ${m.text()}`);
@@ -198,6 +207,7 @@ try {
   const t1 = (await (await pdf.getPage(1)).getTextContent()).items.map((i) => i.str).join(' ');
   check(t1.includes('Approved by pdfBot') && t1.includes('First page (edited)') && t1.includes('Page 1 of 6') && t1.includes('DRAFT'), `page 1 text: ${t1.slice(0, 120)}`);
   check(!t1.replace('Page 1 of 6', '').includes('Page 1'), 'the replaced line is gone from the saved file');
+  if (process.platform === 'win32') check(t1.includes('pdfBot ✓'), 'symbols are saved with a Windows symbol font (✓)');
   const t3 = (await (await pdf.getPage(3)).getTextContent()).items.map((i) => i.str).join(' ');
   check(t3.includes('Chapter three') && t3.includes('New paragraph text') && !t3.includes('Keep this line'), `page 3 paragraph saved: ${t3.slice(0, 120)}`);
   const rot = (await pdf.getPage(2)).rotate;
@@ -366,8 +376,11 @@ try {
   await S(() => window.__pdfbot.autosave());
   const recDir = path.join(dataDir, 'recovery');
   check(fs.existsSync(recDir) && fs.readdirSync(recDir).length >= 1, `unsaved documents written for recovery (${fs.existsSync(recDir) ? fs.readdirSync(recDir).length : 0})`);
-  app.process().kill('SIGKILL');
-  await new Promise((r) => setTimeout(r, 800));
+  const old = app.process();
+  const gone = new Promise((r) => (old.exitCode !== null ? r() : old.once('exit', r)));
+  old.kill('SIGKILL');
+  await gone;
+  await new Promise((r) => setTimeout(r, 1500));
   await launch([]);
   await win.waitForSelector('#confirm[open]', { timeout: 20000 });
   await shot('21-recover-prompt');
