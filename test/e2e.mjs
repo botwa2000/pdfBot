@@ -4,6 +4,7 @@ import { _electron as electron } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { makeSample, PDFLib, GREY_JPEG, pdfjsLib, unzip } from './unit/helpers.mjs';
 
@@ -378,7 +379,10 @@ try {
   check(fs.existsSync(recDir) && fs.readdirSync(recDir).length >= 1, `unsaved documents written for recovery (${fs.existsSync(recDir) ? fs.readdirSync(recDir).length : 0})`);
   const old = app.process();
   const gone = new Promise((r) => (old.exitCode !== null ? r() : old.once('exit', r)));
-  old.kill('SIGKILL');
+  // Like a real crash, take the whole app down (on Windows its helper processes would
+  // otherwise keep the single-instance lock).
+  if (process.platform === 'win32') execSync(`taskkill /PID ${old.pid} /T /F`, { stdio: 'ignore' });
+  else old.kill('SIGKILL');
   await gone;
   await new Promise((r) => setTimeout(r, 1500));
   await launch([]);

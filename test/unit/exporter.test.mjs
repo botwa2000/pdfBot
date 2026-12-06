@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { buildPdf } from '../../src/renderer/js/exporter.js';
 import { DocModel } from '../../src/renderer/js/model.js';
 import { PDFLib, makeSample, modelFrom, readPdf, ctxFor, GREY_JPEG } from './helpers.mjs';
@@ -165,13 +166,15 @@ test('extract only some pages', async () => {
 });
 
 test('password protection, opening protected files and removing the password', async () => {
-  const protectedBytes = await makeSample({ password: 'open-sesame' });
+  // Throwaway passwords made up for this run (nothing secret lives in the repository).
+  const [first, second, owner] = [0, 1, 2].map(() => randomUUID());
+  const protectedBytes = await makeSample({ password: first });
   await assert.rejects(readPdf(protectedBytes));
-  const doc = await modelFrom(protectedBytes, { password: 'open-sesame' });
-  doc.security = { userPassword: 'new-pass', ownerPassword: 'owner', permissions: { printing: 'highResolution', copying: false } };
+  const doc = await modelFrom(protectedBytes, { password: first });
+  doc.security = { userPassword: second, ownerPassword: owner, permissions: { printing: 'highResolution', copying: false } };
   const again = await buildPdf(doc, ctxFor(doc));
-  await assert.rejects(readPdf(again, 'open-sesame'));
-  const out = await readPdf(again, 'new-pass');
+  await assert.rejects(readPdf(again, first));
+  const out = await readPdf(again, second);
   assert.equal(out.count, 3);
   const plain = await buildPdf(doc, ctxFor(doc), { security: false });
   assert.equal((await readPdf(plain)).count, 3);
