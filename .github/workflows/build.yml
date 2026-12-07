@@ -2,7 +2,8 @@ name: Build Windows installer
 
 # Every push to main builds and tests pdfBot on Windows and attaches the installer to the run
 # (Actions → this run → Artifacts). Pushing a tag like v0.2.0 also publishes a GitHub Release
-# with the installer, the portable exe and SHA-256 checksums.
+# with the installer and SHA-256 checksums. The installer is code-signed
+# (Azure Artifact Signing) when the signing account is configured, see README.
 #
 # Supply-chain hardening: third-party actions are pinned to full commit SHAs, the default token
 # is read-only, credentials are not persisted, and `npm ci` installs exactly the lockfile.
@@ -54,8 +55,43 @@ jobs:
           path: test/.tmp/shots
           if-no-files-found: ignore
 
+      # Code signing with Azure Artifact Signing (formerly Trusted Signing). It is used when the
+      # repository has the secrets AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET and the
+      # variables AZURE_SIGN_ENDPOINT, AZURE_SIGN_ACCOUNT, AZURE_SIGN_PROFILE, AZURE_SIGN_PUBLISHER.
+      # Without them the build is unsigned (Windows then warns when the installer is opened).
       - name: Build release installer (all security fuses on)
-        run: npx electron-builder --win --x64 --publish never
+        shell: bash
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          SIGN_ENDPOINT: ${{ vars.AZURE_SIGN_ENDPOINT }}
+          SIGN_ACCOUNT: ${{ vars.AZURE_SIGN_ACCOUNT }}
+          SIGN_PROFILE: ${{ vars.AZURE_SIGN_PROFILE }}
+          SIGN_PUBLISHER: ${{ vars.AZURE_SIGN_PUBLISHER }}
+        run: |
+          args=(--win --x64 --publish never)
+          if [ -n "$AZURE_CLIENT_SECRET" ] && [ -n "$SIGN_ENDPOINT" ]; then
+            echo "Signing with Azure Artifact Signing as \"$SIGN_PUBLISHER\""
+            args+=("-c.win.azureSignOptions.endpoint=$SIGN_ENDPOINT"
+                   "-c.win.azureSignOptions.codeSigningAccountName=$SIGN_ACCOUNT"
+                   "-c.win.azureSignOptions.certificateProfileName=$SIGN_PROFILE"
+                   "-c.win.azureSignOptions.publisherName=$SIGN_PUBLISHER")
+            echo "SIGNED=1" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No signing account configured: the installer is not signed and Windows will warn when it is opened."
+          fi
+          npx electron-builder "${args[@]}"
+
+      - name: Verify the signature
+        if: env.SIGNED == '1'
+        shell: pwsh
+        run: |
+          foreach ($f in @("dist/win-unpacked/pdfBot.exe") + (Get-ChildItem dist/pdfBot-*.exe).FullName) {
+            $s = Get-AuthenticodeSignature $f
+            Write-Host "$f : $($s.Status) $($s.SignerCertificate.Subject)"
+            if ($s.Status -ne 'Valid') { Write-Error "not validly signed: $f"; exit 1 }
+          }
 
       - name: Verify security fuses of the release build
         shell: bash

@@ -71,6 +71,22 @@ On Linux, run the end-to-end test under `xvfb-run -a`. Screenshots are written t
 npm run dist
 ```
 
-This builds the Windows installer and a portable exe into `dist/`. CI does the same on every push to `main`, and a `v*` tag publishes a release.
+This builds the Windows installer into `dist/`. CI does the same on every push to `main`, and a `v*` tag publishes a release.
+
+### Code signing (no Windows warnings)
+
+Windows shows "Windows protected your PC" for any installer that isn't signed by a publisher it trusts, whatever the file type (.exe or .msi). CI signs the installer and the app with [Azure Artifact Signing](https://learn.microsoft.com/azure/artifact-signing/) once these are set in the repository (Settings → Secrets and variables → Actions):
+
+| Kind | Name | Value |
+|---|---|---|
+| Secret | `AZURE_TENANT_ID` | Directory (tenant) ID of the app registration |
+| Secret | `AZURE_CLIENT_ID` | Application (client) ID of the app registration |
+| Secret | `AZURE_CLIENT_SECRET` | A client secret of the app registration |
+| Variable | `AZURE_SIGN_ENDPOINT` | The signing account's endpoint, e.g. `https://weu.codesigning.azure.net` |
+| Variable | `AZURE_SIGN_ACCOUNT` | The signing account name |
+| Variable | `AZURE_SIGN_PROFILE` | The certificate profile name |
+| Variable | `AZURE_SIGN_PUBLISHER` | The publisher name exactly as in the certificate (its CN) |
+
+The app registration needs the *Artifact Signing Certificate Profile Signer* role on the signing account. CI then checks that every file is validly signed.
 
 Built with Electron, [PDF.js](https://mozilla.github.io/pdf.js/) (Apache-2.0) for rendering, and [pdf-lib](https://github.com/cantoo-scribe/pdf-lib) (MIT) for writing.
