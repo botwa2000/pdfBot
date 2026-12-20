@@ -117,7 +117,7 @@ export async function offerRecovery(show) {
   const names = list.slice(0, 3).map((r) => `“${r.name}”`).join(', ') + (list.length > 3 ? ` and ${list.length - 3} more` : '');
   const ok = await confirmBox({
     title: 'Recover unsaved work?',
-    message: `pdfBot closed before ${plural(list.length, 'document')} ${list.length === 1 ? 'was' : 'were'} saved: ${names}. Bring ${list.length === 1 ? 'it' : 'them'} back with all changes?`,
+    message: `BoniPDF closed before ${plural(list.length, 'document')} ${list.length === 1 ? 'was' : 'were'} saved: ${names}. Bring ${list.length === 1 ? 'it' : 'them'} back with all changes?`,
     ok: 'Recover',
     cancel: 'Discard',
   });

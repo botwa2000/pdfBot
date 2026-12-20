@@ -1,5 +1,5 @@
 'use strict';
-// System fonts pdfBot can embed into PDFs. Only the font files listed here can ever be
+// System fonts BoniPDF can embed into PDFs. Only the font files listed here can ever be
 // read (no path comes from the window): the window asks for a font by its id.
 const fs = require('fs');
 const path = require('path');

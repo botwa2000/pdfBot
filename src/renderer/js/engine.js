@@ -1,4 +1,4 @@
-// pdf.js wrapper: opens PDFs, renders pages, reads text, and paints pdfBot's own objects
+// pdf.js wrapper: opens PDFs, renders pages, reads text, and paints BoniPDF's own objects
 // onto canvases (thumbnails, printing, redaction).
 import * as pdfjs from '../vendor/pdfjs/pdf.min.mjs';
 import { pageRotation, displaySize } from './model.js';
@@ -271,7 +271,7 @@ export async function destIndex(pdf, dest) {
   return null;
 }
 
-// ---------- painting pdfBot's objects onto a canvas ----------
+// ---------- painting BoniPDF's objects onto a canvas ----------
 const imgCache = new Map(); // asset id → HTMLImageElement
 function assetImage(asset, id) {
   if (imgCache.has(id)) return imgCache.get(id);
@@ -434,7 +434,7 @@ export function paintObjects(ctx, page, doc, { redactOnly = false, only = null }
 }
 
 /**
- * Draws a page as shown (rotated, with pdfBot's objects) into a new canvas of `scale` px/pt.
+ * Draws a page as shown (rotated, with BoniPDF's objects) into a new canvas of `scale` px/pt.
  * Used for thumbnails, printing and "export as picture".
  */
 export async function renderComposite(doc, page, scale, { priority = 0, objects = true, isCancelled, dpr = 1 } = {}) {

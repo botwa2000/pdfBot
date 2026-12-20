@@ -1,11 +1,11 @@
-# pdfBot
+# BoniPDF
 
-A complete PDF editor for Windows that works entirely offline. It uses the same design language as Photobot: a clean sidebar, a gallery of your recent documents, and dark selection bars.
+A complete PDF editor for Windows that works entirely offline. It uses the same design language as BoniGallery: a clean sidebar, a gallery of your recent documents, and dark selection bars.
 
 ## Features
 
 **Edit**
-- **Edit existing text**: click a line, or drag across several lines to edit a whole paragraph. pdfBot matches the font, size and colour. When you save, the old text is removed from the file itself (it is not just hidden under a white box), so it can no longer be found, selected or copied.
+- **Edit existing text**: click a line, or drag across several lines to edit a whole paragraph. BoniPDF matches the font, size and colour. When you save, the old text is removed from the file itself (it is not just hidden under a white box), so it can no longer be found, selected or copied.
 - **Add text**: pick from the standard PDF fonts or any installed Windows font (embedded on save). Size, bold, italic, underline, alignment, colour, background and opacity are all adjustable.
 - **Colour and markup**: highlight, underline, strike-through, freehand drawing, and shapes (rectangle, ellipse, line, arrow) with outline and fill colours, thickness, opacity and a custom colour picker.
 - **Pictures**: insert, paste or drop JPG/PNG pictures. Move, resize and rotate them.
@@ -39,8 +39,8 @@ A complete PDF editor for Windows that works entirely offline. It uses the same 
 - Watermark, page numbers, headers and footers (`{page}`, `{pages}`, `{date}`, `{title}`, `{file}`, Bates presets).
 - Bookmarks (outline) editor, plus title, author, subject and keywords.
 - Save, save as, save a copy, **save as Word (.docx)** with paragraphs, sizes and bold/italic kept, save pages as PNG/JPEG, export text, and print.
-- **Crash recovery**: unsaved work is kept every 30 seconds. If pdfBot or Windows stops unexpectedly, the next start offers to bring it back.
-- Recent documents with thumbnails, favorites, search, list and grid views, and several documents open at once. Recent files also appear in the Windows taskbar jump list, and pdfBot can reopen the documents you had open last time.
+- **Crash recovery**: unsaved work is kept every 30 seconds. If BoniPDF or Windows stops unexpectedly, the next start offers to bring it back.
+- Recent documents with thumbnails, favorites, search, list and grid views, and several documents open at once. Recent files also appear in the Windows taskbar jump list, and BoniPDF can reopen the documents you had open last time.
 - Light and dark themes, keyboard shortcuts for everything, and the `.pdf` file association.
 
 ## Privacy and security
@@ -91,15 +91,22 @@ The app registration needs the *Artifact Signing Certificate Profile Signer* rol
 
 ### Microsoft Store
 
-The Store is the free way to ship without the Windows warning: Microsoft signs the package. CI builds the Store package (`pdfBot-store` artifact, an `.appx` file) on every run. To make it acceptable to Partner Center, reserve the app name there, open the app's **Product identity** page and set these repository variables (Settings → Secrets and variables → Actions → Variables):
+The Store is the free way to ship without the SmartScreen warning: Microsoft signs the package. CI builds the Store package (`BoniPDF-store` artifact, an `.msix` file) on every run. Set these in the repository (Settings → Secrets and variables → Actions):
 
-| Variable | Copy from Product identity |
-|---|---|
-| `MSSTORE_IDENTITY_NAME` | Package/Identity/Name |
-| `MSSTORE_PUBLISHER` | Package/Identity/Publisher (starts with `CN=`) |
-| `MSSTORE_PUBLISHER_NAME` | Package/Properties/PublisherDisplayName |
-| `MSSTORE_DISPLAY_NAME` | The reserved app name (only if it isn't `pdfBot`) |
+| Kind | Name | Where to find it |
+|---|---|---|
+| Variable | `MSSTORE_IDENTITY_NAME` | Partner Center → BoniPDF → Product identity → Package/Identity/Name |
+| Variable | `MSSTORE_PUBLISHER` | Product identity → Package/Identity/Publisher (starts with `CN=`) |
+| Variable | `MSSTORE_PUBLISHER_NAME` | Product identity → Package/Properties/PublisherDisplayName |
+| Variable | `MSSTORE_DISPLAY_NAME` | The reserved name, only if it isn't `BoniPDF` |
+| Variable | `MSSTORE_APP_ID` | Product identity → Store ID (e.g. `9N…`); turns on automatic submission |
+| Secret | `PARTNER_CENTER_TENANT_ID` | Partner Center → Account settings → User management → Microsoft Entra applications |
+| Secret | `PARTNER_CENTER_CLIENT_ID` | Same page: the app's client ID (give it the Manager role) |
+| Secret | `PARTNER_CENTER_CLIENT_SECRET` | Same page: Add new key |
+| Secret | `PARTNER_CENTER_SELLER_ID` | Account settings → Legal info → Developer → Seller ID |
 
-Then re-run CI and upload the `.appx` in the submission's Packages step. The privacy policy URL for the listing is this repository's [PRIVACY.md](PRIVACY.md).
+The first submission is done by hand in Partner Center: upload the `.msix` from the `BoniPDF-store` artifact, fill in the age rating, pricing and listing, and use this repository's [PRIVACY.md](PRIVACY.md) as the privacy policy URL. After that, pushing a tag such as `v1.0.1` builds the package and submits it for certification automatically (the `store` job).
+
+Raise `version` in `package.json` for every Store update: the Store refuses a package whose version isn't higher than the last one.
 
 Built with Electron, [PDF.js](https://mozilla.github.io/pdf.js/) (Apache-2.0) for rendering, and [pdf-lib](https://github.com/cantoo-scribe/pdf-lib) (MIT) for writing.

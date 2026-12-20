@@ -1,4 +1,4 @@
-// "Organize pages": every page as a tile in a gallery (like Photobot's photo grid).
+// "Organize pages": every page as a tile in a gallery (like BoniGallery's photo grid).
 // Select with click / Ctrl / Shift, drag to reorder, act on the selection from the dark bar.
 import { icon } from './icons.js';
 import { $, $$, h, esc, store, save, plural, toast, ask } from './util.js';

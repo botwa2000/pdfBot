@@ -1,6 +1,6 @@
 'use strict';
 // Crash recovery: the window regularly writes unsaved documents here (their original files once,
-// then the edits as JSON). After a normal exit the folder is emptied; if pdfBot crashed or Windows
+// then the edits as JSON). After a normal exit the folder is emptied; if BoniPDF crashed or Windows
 // shut down, the next start offers to bring the documents back.
 const fs = require('fs');
 const path = require('path');

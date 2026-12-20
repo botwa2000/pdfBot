@@ -1,4 +1,4 @@
-/* pdfBot — design tokens and components shared with Photobot, plus the editor. */
+/* BoniPDF — design tokens and components shared with BoniGallery, plus the editor. */
 :root {
   --bg: #F6F7F9;
   --surface: #FFFFFF;
@@ -305,7 +305,7 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.01em; }
 .drop-hint div { padding: 16px 22px; border-radius: 12px; background: var(--surface); font-size: 16px; font-weight: 600; box-shadow: var(--shadow); }
 
 /* =====================================================================
-   pdfBot additions (same tokens and components as Photobot)
+   BoniPDF additions (same tokens and components as BoniGallery)
    ===================================================================== */
 :root { --stage: #E9ECF0; --page-shadow: 0 1px 3px rgba(16, 24, 40, 0.18), 0 6px 18px rgba(16, 24, 40, 0.08); }
 :root[data-theme="dark"] { --stage: #0C0F12; --page-shadow: 0 1px 3px rgba(0, 0, 0, 0.6), 0 6px 18px rgba(0, 0, 0, 0.4); }

@@ -321,7 +321,7 @@ export async function buildPdf(doc, ctx, opts = {}) {
     out.catalog.delete(PDFName.of('MarkInfo'));
   }
 
-  // 8. Bookmarks edited in pdfBot replace the original outline.
+  // 8. Bookmarks edited in BoniPDF replace the original outline.
   if (doc.bookmarks) writeOutline(out, PDFLib, doc.bookmarks, new Map(final.map((f) => [f.model.id, f.page.ref])));
   else if (!usesBase) out.catalog.delete(PDFName.of('Outlines'));
 
@@ -339,8 +339,8 @@ export async function buildPdf(doc, ctx, opts = {}) {
   if (m.author !== undefined) out.setAuthor(m.author || '');
   if (m.subject !== undefined) out.setSubject(m.subject || '');
   if (m.keywords !== undefined) out.setKeywords(String(m.keywords || '').split(/[,;]\s*/).filter(Boolean));
-  out.setProducer('pdfBot');
-  if (!usesBase) out.setCreator('pdfBot');
+  out.setProducer('BoniPDF');
+  if (!usesBase) out.setCreator('BoniPDF');
   out.setModificationDate(new Date());
 
   // 10. Drop everything no longer used (deleted pages, old content), then protect and save.

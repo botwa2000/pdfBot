@@ -10,8 +10,20 @@ const fonts = require('./fonts');
 
 const { v } = sec;
 
-// Tests (and power users) can point pdfBot at a separate data folder.
+// Tests (and power users) can point BoniPDF at a separate data folder.
 if (process.env.PDFBOT_DATA_DIR) app.setPath('userData', path.resolve(process.env.PDFBOT_DATA_DIR));
+else moveOldDataFolder('pdfBot');
+
+/** The app was called pdfBot before: carry its settings and recent list over to the new folder once. */
+function moveOldDataFolder(oldName) {
+  try {
+    const now = app.getPath('userData');
+    const old = path.join(path.dirname(now), oldName);
+    if (old.toLowerCase() !== now.toLowerCase() && fs.existsSync(old) && !fs.existsSync(now)) fs.renameSync(old, now);
+  } catch {
+    // The old folder is in use or locked: start with a fresh one rather than not starting.
+  }
+}
 
 // app://   serves the UI (instead of file://).
 // pdfb://  serves recent-document thumbnails and pages being printed, only to the app's own pages.
@@ -93,7 +105,7 @@ function startLog(dataDir) {
   };
   process.on('uncaughtException', (e) => write('FATAL', [e]));
   process.on('unhandledRejection', (e) => write('ERROR', ['unhandled rejection', e instanceof Error ? e : String(e)]));
-  write('INFO', [`pdfBot ${app.getVersion()} started on ${process.platform}`]);
+  write('INFO', [`BoniPDF ${app.getVersion()} started on ${process.platform}`]);
 }
 
 function start() {
@@ -121,7 +133,7 @@ function createWindow() {
     minWidth: 960,
     minHeight: 620,
     show: false,
-    title: 'pdfBot',
+    title: 'BoniPDF',
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#111418' : '#F6F7F9',
     icon: path.join(__dirname, '..', '..', 'build', 'icon.png'),
     autoHideMenuBar: true,
@@ -168,7 +180,7 @@ function createWindow() {
         cancelId: 1,
         title: 'Unsaved changes',
         message: 'You have unsaved changes.',
-        detail: 'If you close pdfBot now, your changes will be lost.',
+        detail: 'If you close BoniPDF now, your changes will be lost.',
       });
       if (r !== 0) e.preventDefault();
     }
@@ -258,7 +270,7 @@ function kindOfPath(p) {
   return /\.pdf$/i.test(p) ? 'pdf' : /\.(png|jpe?g)$/i.test(p) ? 'image' : null;
 }
 
-/** Adds a PDF to pdfBot's recent list and to Windows' recent items (taskbar jump list). */
+/** Adds a PDF to BoniPDF's recent list and to Windows' recent items (taskbar jump list). */
 function rememberFile(file, st) {
   const e = store.touch(file, { size: st.size, mtime: st.mtimeMs });
   if (process.platform === 'win32') {

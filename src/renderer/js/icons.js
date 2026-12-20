@@ -1,4 +1,4 @@
-// Inline stroke icons (24×24), same style as Photobot. `icon(name, size)` returns SVG markup.
+// Inline stroke icons (24×24), same style as BoniGallery. `icon(name, size)` returns SVG markup.
 const P = {
   logo: '<path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>',
   file: '<path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5"/>',

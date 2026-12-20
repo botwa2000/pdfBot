@@ -75,10 +75,10 @@ try {
   const box = await pg.boundingBox();
   await win.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.55);
   await win.waitForSelector('.obj-text [contenteditable]', { timeout: 5000 });
-  await win.keyboard.type('Approved by pdfBot ✓');
+  await win.keyboard.type('Approved by BoniPDF ✓');
   await win.keyboard.press('Escape');
   const texts = await S(() => window.__pdfbot.session.active.pages[0].objects.filter((o) => o.type === 'text').map((o) => o.text));
-  check(texts.includes('Approved by pdfBot ✓'), `typed text box (${JSON.stringify(texts)})`);
+  check(texts.includes('Approved by BoniPDF ✓'), `typed text box (${JSON.stringify(texts)})`);
 
   // Draw a rectangle.
   await S(() => {
@@ -206,9 +206,9 @@ try {
   const pdf = await pdfjs.getDocument({ data: saved.slice(), isEvalSupported: false, verbosity: 0 }).promise;
   check(pdf.numPages === 6, `saved file has 6 pages (${pdf.numPages})`);
   const t1 = (await (await pdf.getPage(1)).getTextContent()).items.map((i) => i.str).join(' ');
-  check(t1.includes('Approved by pdfBot') && t1.includes('First page (edited)') && t1.includes('Page 1 of 6') && t1.includes('DRAFT'), `page 1 text: ${t1.slice(0, 120)}`);
+  check(t1.includes('Approved by BoniPDF') && t1.includes('First page (edited)') && t1.includes('Page 1 of 6') && t1.includes('DRAFT'), `page 1 text: ${t1.slice(0, 120)}`);
   check(!t1.replace('Page 1 of 6', '').includes('Page 1'), 'the replaced line is gone from the saved file');
-  if (process.platform === 'win32') check(t1.includes('pdfBot ✓'), 'symbols are saved with a Windows symbol font (✓)');
+  if (process.platform === 'win32') check(t1.includes('BoniPDF ✓'), 'symbols are saved with a Windows symbol font (✓)');
   const t3 = (await (await pdf.getPage(3)).getTextContent()).items.map((i) => i.str).join(' ');
   check(t3.includes('Chapter three') && t3.includes('New paragraph text') && !t3.includes('Keep this line'), `page 3 paragraph saved: ${t3.slice(0, 120)}`);
   const rot = (await pdf.getPage(2)).rotate;

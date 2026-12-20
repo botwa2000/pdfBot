@@ -1,4 +1,4 @@
-// pdfBot window: routing, headers, open-document list, shortcuts, drag & drop.
+// BoniPDF window: routing, headers, open-document list, shortcuts, drag & drop.
 import { icon } from './icons.js';
 import { $, $$, esc, api, toast, busy, confirmBox, modal, plural, debounce, store, save, baseName, isMac } from './util.js';
 import { showMenu, closeMenu } from './menu.js';
@@ -613,20 +613,20 @@ async function renderSettings() {
         <div class="pp-row"><label class="pp-l">Appearance</label><div class="seg seg-sm" id="set-theme">${[['system', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button data-v="${v}" aria-pressed="${(s.theme || 'system') === v}">${l}</button>`).join('')}</div></div>
         <label class="field">Your name (for comments and signatures)<input id="set-author" maxlength="80" value="${esc(s.author || '')}" placeholder="e.g. Alex Smith"></label>
         <div class="pp-row"><label class="pp-l">Open documents at</label><div class="seg seg-sm" id="set-zoom">${[['width', 'Page width'], ['page', 'Whole page'], ['100', '100%']].map(([v, l]) => `<button data-v="${v}" aria-pressed="${(s.defaultZoom || 'width') === v}">${l}</button>`).join('')}</div></div>
-        <div class="switch-row"><span class="t"><b>Reopen my documents</b><span>When pdfBot starts, open the documents that were open last time</span></span><button class="switch" id="set-restore" role="switch" aria-checked="${!!s.restoreSession}"></button></div>
+        <div class="switch-row"><span class="t"><b>Reopen my documents</b><span>When BoniPDF starts, open the documents that were open last time</span></span><button class="switch" id="set-restore" role="switch" aria-checked="${!!s.restoreSession}"></button></div>
       </div>
       <div class="info-card">
         <h2>${icon('clock', 18)}Recent documents</h2>
-        <p>pdfBot remembers the documents you open so you can find them again on the home page. Only the list is stored — never copies of your files.</p>
+        <p>BoniPDF remembers the documents you open so you can find them again on the home page. Only the list is stored — never copies of your files.</p>
         <div><button class="btn-outline" id="set-clear-recent">${icon('trash', 16)}Clear the list</button></div>
       </div>
       <div class="info-card">
         <h2>${icon('lock', 18)}Privacy</h2>
-        <p>pdfBot works completely offline. Your documents never leave your PC — nothing is uploaded, and there are no accounts or tracking.</p>
+        <p>BoniPDF works completely offline. Your documents never leave your PC — nothing is uploaded, and there are no accounts or tracking.</p>
         <div><button class="btn-outline" id="set-data">${icon('folder', 16)}Open settings folder</button></div>
       </div>
       <div class="info-card">
-        <h2>${icon('logo', 18)}About pdfBot</h2>
+        <h2>${icon('logo', 18)}About BoniPDF</h2>
         <p>Version ${esc(info.version)} · Electron ${esc(info.electron)}</p>
         <p class="small">Uses PDF.js (Apache 2.0) to show documents and pdf-lib (MIT) to write them.</p>
         <div><button class="btn-outline" id="set-site">${icon('open', 16)}Project page</button></div>

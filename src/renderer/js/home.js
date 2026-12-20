@@ -1,4 +1,4 @@
-// Home: recent documents as a gallery (Photobot's library layout), with quick tools.
+// Home: recent documents as a gallery (BoniGallery's library layout), with quick tools.
 import { icon } from './icons.js';
 import { $, $$, h, esc, api, store, save, when, formatBytes, plural } from './util.js';
 

@@ -1,5 +1,5 @@
 'use strict';
-// Central security policy for pdfBot. See SECURITY.md for the threat model.
+// Central security policy for BoniPDF. See SECURITY.md for the threat model.
 //
 // The rule of thumb: PDF files are untrusted. They are parsed only inside the sandboxed
 // window (pdf.js and pdf-lib run there), never in this Node.js process. The main process
@@ -111,7 +111,7 @@ const v = {
     return s;
   },
   /**
-   * Paths of files dropped on the window. Must be absolute local paths of a type pdfBot opens.
+   * Paths of files dropped on the window. Must be absolute local paths of a type BoniPDF opens.
    * UNC/network paths (\\server\share) are refused: a crafted path could make Windows send the
    * user's credentials to another machine. Network files can still be opened with the file picker.
    */

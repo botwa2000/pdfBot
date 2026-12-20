@@ -437,7 +437,7 @@ export async function rasterizeDoc(doc, { dpi = 110, quality = 0.7 } = {}, progr
     c.width = 0;
     progress(i + 1, doc.pages.length);
   }
-  out.setProducer('pdfBot');
+  out.setProducer('BoniPDF');
   out.setTitle(doc.meta.title || '');
   return out.save({ useObjectStreams: true });
 }

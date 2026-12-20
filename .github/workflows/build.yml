@@ -1,6 +1,6 @@
 name: Build Windows installer
 
-# Every push to main builds and tests pdfBot on Windows and attaches the installer to the run
+# Every push to main builds and tests BoniPDF on Windows and attaches the installer to the run
 # (Actions → this run → Artifacts). Pushing a tag like v0.2.0 also publishes a GitHub Release
 # with the installer and SHA-256 checksums. The installer is code-signed
 # (Azure Artifact Signing) when the signing account is configured, see README.
@@ -87,7 +87,7 @@ jobs:
         if: env.SIGNED == '1'
         shell: pwsh
         run: |
-          foreach ($f in @("dist/win-unpacked/pdfBot.exe") + (Get-ChildItem dist/pdfBot-*.exe).FullName) {
+          foreach ($f in @("dist/win-unpacked/BoniPDF.exe") + (Get-ChildItem dist/BoniPDF-*.exe).FullName) {
             $s = Get-AuthenticodeSignature $f
             Write-Host "$f : $($s.Status) $($s.SignerCertificate.Subject)"
             if ($s.Status -ne 'Valid') { Write-Error "not validly signed: $f"; exit 1 }
@@ -96,7 +96,7 @@ jobs:
       - name: Verify security fuses of the release build
         shell: bash
         run: |
-          npx @electron/fuses read --app dist/win-unpacked/pdfBot.exe | tee fuses.txt
+          npx @electron/fuses read --app dist/win-unpacked/BoniPDF.exe | tee fuses.txt
           for f in "RunAsNode is Disabled" "EnableNodeOptionsEnvironmentVariable is Disabled" \
                    "EnableNodeCliInspectArguments is Disabled" "EnableEmbeddedAsarIntegrityValidation is Enabled" \
                    "OnlyLoadAppFromAsar is Enabled" "GrantFileProtocolExtraPrivileges is Disabled"; do
@@ -105,12 +105,12 @@ jobs:
 
       - name: Checksums
         shell: bash
-        run: cd dist && sha256sum pdfBot-*.exe > SHA256SUMS.txt && cat SHA256SUMS.txt
+        run: cd dist && sha256sum BoniPDF-*.exe > SHA256SUMS.txt && cat SHA256SUMS.txt
 
       # Microsoft Store package (MSIX). It is left unsigned on purpose: the Store signs it.
       # The identity comes from Partner Center → the app → Product identity, stored as the
       # repository variables MSSTORE_IDENTITY_NAME, MSSTORE_PUBLISHER and MSSTORE_PUBLISHER_NAME
-      # (and MSSTORE_DISPLAY_NAME if the reserved name is not "pdfBot"). Without them a test
+      # (and MSSTORE_DISPLAY_NAME if the reserved name is not "BoniPDF"). Without them a test
       # package is built that the Store would reject.
       - name: Build Microsoft Store package
         shell: bash
@@ -130,19 +130,19 @@ jobs:
             echo "::warning::No Store identity configured: the .appx is a test build and will be refused by Partner Center."
           fi
           npx electron-builder "${args[@]}"
-          ls -l dist/*.appx
+          ls -l dist/*.msix
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: pdfBot-store
-          path: dist/pdfBot-Store-*.appx
+          name: BoniPDF-store
+          path: dist/BoniPDF-Store-*.msix
           if-no-files-found: error
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: pdfBot-windows
+          name: BoniPDF-windows
           path: |
-            dist/pdfBot-*.exe
+            dist/BoniPDF-*.exe
             dist/SHA256SUMS.txt
 
   release:
@@ -154,10 +154,44 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: pdfBot-windows
+          name: BoniPDF-windows
           path: out
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --title "pdfBot $TAG" --generate-notes
+        run: gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --title "BoniPDF $TAG" --generate-notes
+
+  # Sends the Store package to Partner Center and starts certification, on every v* tag.
+  # Needs the repository variable MSSTORE_APP_ID (the app's Store ID, e.g. 9N…) and the secrets
+  # PARTNER_CENTER_TENANT_ID, PARTNER_CENTER_CLIENT_ID, PARTNER_CENTER_CLIENT_SECRET and
+  # PARTNER_CENTER_SELLER_ID (see README → Microsoft Store). The app's first submission
+  # (age rating, listing, pricing) has to be completed once in Partner Center by hand.
+  store:
+    if: startsWith(github.ref, 'refs/tags/v') && vars.MSSTORE_APP_ID != ''
+    needs: windows
+    runs-on: windows-latest
+    environment: microsoft-store
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: BoniPDF-store
+          path: store
+
+      - uses: microsoft/microsoft-store-apppublisher@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0 # v1.4
+
+      - name: Submit to the Microsoft Store
+        shell: bash
+        env:
+          TENANT_ID: ${{ secrets.PARTNER_CENTER_TENANT_ID }}
+          CLIENT_ID: ${{ secrets.PARTNER_CENTER_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.PARTNER_CENTER_CLIENT_SECRET }}
+          SELLER_ID: ${{ secrets.PARTNER_CENTER_SELLER_ID }}
+          APP_ID: ${{ vars.MSSTORE_APP_ID }}
+        run: |
+          if [ -z "$CLIENT_SECRET" ]; then echo "::error::Partner Center secrets are missing."; exit 1; fi
+          msstore settings --enableTelemetry false
+          msstore reconfigure --tenantId "$TENANT_ID" --clientId "$CLIENT_ID" --clientSecret "$CLIENT_SECRET" --sellerId "$SELLER_ID"
+          pkg=$(ls store/*.msix | head -1)
+          echo "Submitting $pkg to app $APP_ID"
+          msstore publish "$pkg" --appId "$APP_ID" --replacePackages

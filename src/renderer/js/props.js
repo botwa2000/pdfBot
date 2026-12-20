@@ -106,7 +106,7 @@ export function renderProps(ed, hooks) {
       const where = o.url ? o.url.replace(/^mailto:/i, '') : `Page ${ed.doc.pageIndex(o.target) + 1}`;
       body = `<div class="pp-row"><span class="pp-l">Goes to</span><strong class="ellipsis" title="${esc(where)}">${esc(o.url || ed.doc.pageIndex(o.target) >= 0 ? where : 'a deleted page')}</strong></div>
         <div class="pp-row"><button class="btn-outline btn-sm" id="pp-link">${icon('link', 15)}Change…</button></div>
-        <p class="pp-hint">A clickable area in the saved PDF. The dashed outline only shows in pdfBot.</p>`;
+        <p class="pp-hint">A clickable area in the saved PDF. The dashed outline only shows in BoniPDF.</p>`;
     } else if (o.type === 'redact') body = `<p class="pp-note warn">${icon('shield', 16)}<span>This area is blacked out when you save. The text and pictures under it are removed from the file and can't be recovered.</span></p>`;
     const b = objectBox(o);
     body += `<p class="pp-hint">Position ${Math.round(b.x)}, ${Math.round(b.y)} · ${Math.round(b.w)} × ${Math.round(b.h)} pt</p>`;
@@ -124,7 +124,7 @@ export function renderProps(ed, hooks) {
     const hint = {
       select: 'Click an object to change it. Double-click text to edit it. Drag pages in the sidebar to reorder them.',
       hand: 'Drag to move around. You can also hold Space with any tool.',
-      edittext: 'Click a line of text to change it, or drag across several lines to edit a whole paragraph. pdfBot matches the font, size and colour, and the old text is taken out of the file when you save.',
+      edittext: 'Click a line of text to change it, or drag across several lines to edit a whole paragraph. BoniPDF matches the font, size and colour, and the old text is taken out of the file when you save.',
       text: 'Click where the text should go, then type.',
       highlight: 'Drag across text. Works line by line, like selecting text.',
       underline: 'Drag across text to underline it.',

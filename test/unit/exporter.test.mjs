@@ -14,7 +14,7 @@ test('saving an unchanged document keeps pages, form fields and bookmarks', asyn
   assert.ok(has(out.pages[0].text, 'Page 1'));
   assert.deepEqual(out.outline, ['Chapter 1', 'Chapter 2', 'Chapter 3']);
   assert.ok(out.fields.name && out.fields.agree);
-  assert.equal(out.meta.Producer, 'pdfBot');
+  assert.equal(out.meta.Producer, 'BoniPDF');
 });
 
 test('reorder, rotate, duplicate and delete pages', async () => {
@@ -61,7 +61,7 @@ test('added text, shapes, ink, highlight, stamp, picture and note are written', 
   const pid = doc.pages[0].id;
   const asset = doc.addAsset({ bytes: GREY_JPEG, type: 'jpg', w: 4, h: 4 });
   doc.change('add', () => {
-    doc.addObject(pid, { type: 'text', x: 50, y: 100, w: 200, h: 20, text: 'Hello pdfBot\nSecond line', font: 'helv', size: 14, color: '#2563eb', bold: true });
+    doc.addObject(pid, { type: 'text', x: 50, y: 100, w: 200, h: 20, text: 'Hello BoniPDF\nSecond line', font: 'helv', size: 14, color: '#2563eb', bold: true });
     doc.addObject(pid, { type: 'rect', x: 20, y: 20, w: 100, h: 50, stroke: '#ff0000', fill: '#00ff00', width: 2 });
     doc.addObject(pid, { type: 'ellipse', x: 150, y: 20, w: 80, h: 40, stroke: '#0000ff', fill: null, width: 3 });
     doc.addObject(pid, { type: 'arrow', x1: 10, y1: 200, x2: 200, y2: 260, stroke: '#000000', width: 2 });
@@ -77,7 +77,7 @@ test('added text, shapes, ink, highlight, stamp, picture and note are written', 
   });
   const out = await readPdf(await buildPdf(doc, ctxFor(doc)));
   const t = out.pages[0].text;
-  assert.ok(has(t, 'Hello pdfBot'), t);
+  assert.ok(has(t, 'Hello BoniPDF'), t);
   assert.ok(has(t, 'Second line'));
   assert.ok(has(t, 'APPROVED'));
   assert.ok(out.pages[0].annots.includes('Text'), 'sticky note is a real PDF comment');
