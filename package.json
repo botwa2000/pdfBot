@@ -1,7 +1,7 @@
 {
   "name": "pdfbot",
   "productName": "BoniPDF",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "BoniPDF — a private, professional PDF editor for Windows",
   "author": "BoniPDF",
   "private": true,
@@ -88,6 +88,8 @@
         "en-US"
       ],
       "showNameOnTiles": false,
+      "minVersion": "10.0.17763.0",
+      "maxVersionTested": "10.0.26100.0",
       "artifactName": "BoniPDF-Store-${version}.msix"
     },
     "electronFuses": {
