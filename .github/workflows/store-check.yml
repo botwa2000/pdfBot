@@ -1,6 +1,6 @@
 name: Check Microsoft Store access
 
-# Read-only check that the Partner Center secrets work: signs in to the Store submission API
+# Read-only check (verbose) that the Partner Center secrets work: signs in to the Store submission API
 # and looks up the app. Submits nothing. Runs when this file changes, or by hand.
 on:
   push:
@@ -41,7 +41,7 @@ jobs:
           SELLER_ID: ${{ secrets.PARTNER_CENTER_SELLER_ID }}
           APP_ID: ${{ vars.MSSTORE_APP_ID || '9PDFNJ4GBHXD' }}
         run: |
-          msstore reconfigure --tenantId "$TENANT_ID" --clientId "$CLIENT_ID" --clientSecret "$CLIENT_SECRET" --sellerId "$SELLER_ID"
+          msstore reconfigure --verbose --tenantId "$TENANT_ID" --clientId "$CLIENT_ID" --clientSecret "$CLIENT_SECRET" --sellerId "$SELLER_ID"
           msstore settings --enableTelemetry false
           msstore apps list
           msstore apps get "$APP_ID"
