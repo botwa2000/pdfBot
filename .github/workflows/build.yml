@@ -108,10 +108,9 @@ jobs:
         run: cd dist && sha256sum BoniPDF-*.exe > SHA256SUMS.txt && cat SHA256SUMS.txt
 
       # Microsoft Store package (MSIX). It is left unsigned on purpose: the Store signs it.
-      # The identity comes from Partner Center → the app → Product identity, stored as the
-      # repository variables MSSTORE_IDENTITY_NAME, MSSTORE_PUBLISHER and MSSTORE_PUBLISHER_NAME
-      # (and MSSTORE_DISPLAY_NAME if the reserved name is not "BoniPDF"). Without them a test
-      # package is built that the Store would reject.
+      # The identity (Partner Center → the app → Product identity) is in package.json under
+      # build.appx. The repository variables MSSTORE_IDENTITY_NAME, MSSTORE_PUBLISHER,
+      # MSSTORE_PUBLISHER_NAME and MSSTORE_DISPLAY_NAME override it if they are set.
       - name: Build Microsoft Store package
         shell: bash
         env:
@@ -127,7 +126,7 @@ jobs:
             [ -n "$ID_DISPLAY_NAME" ] && args+=("-c.appx.displayName=$ID_DISPLAY_NAME")
             echo "Store identity: $ID_NAME / $ID_PUBLISHER"
           else
-            echo "::warning::No Store identity configured: the .appx is a test build and will be refused by Partner Center."
+            echo "Store identity from package.json (build.appx)"
           fi
           npx electron-builder "${args[@]}"
           ls -l dist/*.msix
@@ -163,12 +162,12 @@ jobs:
         run: gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --title "BoniPDF $TAG" --generate-notes
 
   # Sends the Store package to Partner Center and starts certification, on every v* tag.
-  # Needs the repository variable MSSTORE_APP_ID (the app's Store ID, e.g. 9N…) and the secrets
-  # PARTNER_CENTER_TENANT_ID, PARTNER_CENTER_CLIENT_ID, PARTNER_CENTER_CLIENT_SECRET and
-  # PARTNER_CENTER_SELLER_ID (see README → Microsoft Store). The app's first submission
+  # Needs the secrets PARTNER_CENTER_TENANT_ID, PARTNER_CENTER_CLIENT_ID, PARTNER_CENTER_CLIENT_SECRET
+  # and PARTNER_CENTER_SELLER_ID (see README → Microsoft Store); without them it only warns.
+  # The Store ID is 9PDFNJ4GBHXD (the variable MSSTORE_APP_ID overrides it). The app's first submission
   # (age rating, listing, pricing) has to be completed once in Partner Center by hand.
   store:
-    if: startsWith(github.ref, 'refs/tags/v') && vars.MSSTORE_APP_ID != ''
+    if: startsWith(github.ref, 'refs/tags/v')
     needs: windows
     runs-on: windows-latest
     environment: microsoft-store
@@ -187,9 +186,9 @@ jobs:
           CLIENT_ID: ${{ secrets.PARTNER_CENTER_CLIENT_ID }}
           CLIENT_SECRET: ${{ secrets.PARTNER_CENTER_CLIENT_SECRET }}
           SELLER_ID: ${{ secrets.PARTNER_CENTER_SELLER_ID }}
-          APP_ID: ${{ vars.MSSTORE_APP_ID }}
+          APP_ID: ${{ vars.MSSTORE_APP_ID || '9PDFNJ4GBHXD' }}
         run: |
-          if [ -z "$CLIENT_SECRET" ]; then echo "::error::Partner Center secrets are missing."; exit 1; fi
+          if [ -z "$CLIENT_SECRET" ]; then echo "::warning::Partner Center secrets are not set: the package was not submitted to the Store."; exit 0; fi
           msstore settings --enableTelemetry false
           msstore reconfigure --tenantId "$TENANT_ID" --clientId "$CLIENT_ID" --clientSecret "$CLIENT_SECRET" --sellerId "$SELLER_ID"
           pkg=$(ls store/*.msix | head -1)

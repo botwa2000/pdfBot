@@ -91,19 +91,14 @@ The app registration needs the *Artifact Signing Certificate Profile Signer* rol
 
 ### Microsoft Store
 
-The Store is the free way to ship without the SmartScreen warning: Microsoft signs the package. CI builds the Store package (`BoniPDF-store` artifact, an `.msix` file) on every run. Set these in the repository (Settings → Secrets and variables → Actions):
+The Store is the free way to ship without the SmartScreen warning: Microsoft signs the package. CI builds the Store package (`BoniPDF-store` artifact, an `.msix` file) on every run. The app's Store identity (Store ID `9PDFNJ4GBHXD`, publisher Bonifatus) is already in `package.json` under `build.appx`, so every CI package is ready for Partner Center. To let CI submit updates by itself, add these secrets to the repository (Settings → Secrets and variables → Actions → New repository secret):
 
-| Kind | Name | Where to find it |
-|---|---|---|
-| Variable | `MSSTORE_IDENTITY_NAME` | Partner Center → BoniPDF → Product identity → Package/Identity/Name |
-| Variable | `MSSTORE_PUBLISHER` | Product identity → Package/Identity/Publisher (starts with `CN=`) |
-| Variable | `MSSTORE_PUBLISHER_NAME` | Product identity → Package/Properties/PublisherDisplayName |
-| Variable | `MSSTORE_DISPLAY_NAME` | The reserved name, only if it isn't `BoniPDF` |
-| Variable | `MSSTORE_APP_ID` | Product identity → Store ID (e.g. `9N…`); turns on automatic submission |
-| Secret | `PARTNER_CENTER_TENANT_ID` | Partner Center → Account settings → User management → Microsoft Entra applications |
-| Secret | `PARTNER_CENTER_CLIENT_ID` | Same page: the app's client ID (give it the Manager role) |
-| Secret | `PARTNER_CENTER_CLIENT_SECRET` | Same page: Add new key |
-| Secret | `PARTNER_CENTER_SELLER_ID` | Account settings → Legal info → Developer → Seller ID |
+| Secret | Where to find it |
+|---|---|
+| `PARTNER_CENTER_TENANT_ID` | Partner Center → Account settings → User management → Microsoft Entra applications |
+| `PARTNER_CENTER_CLIENT_ID` | Same page: the app's client ID (give it the Manager role) |
+| `PARTNER_CENTER_CLIENT_SECRET` | Same page: Add new key |
+| `PARTNER_CENTER_SELLER_ID` | Account settings → Legal info → Developer → Seller ID |
 
 The first submission is done by hand in Partner Center: upload the `.msix` from the `BoniPDF-store` artifact, fill in the age rating, pricing and listing, and use this repository's [PRIVACY.md](PRIVACY.md) as the privacy policy URL. After that, pushing a tag such as `v1.0.1` builds the package and submits it for certification automatically (the `store` job).
 

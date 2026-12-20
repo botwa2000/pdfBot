@@ -80,8 +80,9 @@
     "appx": {
       "applicationId": "BoniPDF",
       "displayName": "BoniPDF",
-      "publisherDisplayName": "BoniPDF",
-      "identityName": "BoniPDF",
+      "publisherDisplayName": "Bonifatus",
+      "publisher": "CN=C5C4F8C4-92B6-4E8A-A479-D8B0B3F05014",
+      "identityName": "Bonifatus.BoniPDF",
       "backgroundColor": "transparent",
       "languages": [
         "en-US"
