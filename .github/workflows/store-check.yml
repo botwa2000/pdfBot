@@ -41,8 +41,8 @@ jobs:
           SELLER_ID: ${{ secrets.PARTNER_CENTER_SELLER_ID }}
           APP_ID: ${{ vars.MSSTORE_APP_ID || '9PDFNJ4GBHXD' }}
         run: |
-          msstore settings --enableTelemetry false
           msstore reconfigure --tenantId "$TENANT_ID" --clientId "$CLIENT_ID" --clientSecret "$CLIENT_SECRET" --sellerId "$SELLER_ID"
+          msstore settings --enableTelemetry false
           msstore apps list
           msstore apps get "$APP_ID"
           msstore submission status "$APP_ID" || true
