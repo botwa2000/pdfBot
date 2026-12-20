@@ -77,6 +77,18 @@
       "shortcutName": "pdfBot",
       "deleteAppDataOnUninstall": false
     },
+    "appx": {
+      "applicationId": "pdfBot",
+      "displayName": "pdfBot",
+      "publisherDisplayName": "pdfBot",
+      "identityName": "pdfBot",
+      "backgroundColor": "transparent",
+      "languages": [
+        "en-US"
+      ],
+      "showNameOnTiles": false,
+      "artifactName": "pdfBot-Store-${version}.${ext}"
+    },
     "electronFuses": {
       "runAsNode": false,
       "enableCookieEncryption": true,

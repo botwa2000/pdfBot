@@ -45,7 +45,7 @@ A complete PDF editor for Windows that works entirely offline. It uses the same 
 
 ## Privacy and security
 
-Everything runs on your PC. There is no upload, no account and no telemetry. PDFs are parsed only in Chromium's sandboxed renderer. See [SECURITY.md](SECURITY.md).
+Everything runs on your PC. There is no upload, no account and no telemetry. PDFs are parsed only in Chromium's sandboxed renderer. See [SECURITY.md](SECURITY.md) and [PRIVACY.md](PRIVACY.md).
 
 ## Development
 
@@ -88,5 +88,18 @@ Windows shows "Windows protected your PC" for any installer that isn't signed by
 | Variable | `AZURE_SIGN_PUBLISHER` | The publisher name exactly as in the certificate (its CN) |
 
 The app registration needs the *Artifact Signing Certificate Profile Signer* role on the signing account. CI then checks that every file is validly signed.
+
+### Microsoft Store
+
+The Store is the free way to ship without the Windows warning: Microsoft signs the package. CI builds the Store package (`pdfBot-store` artifact, an `.appx` file) on every run. To make it acceptable to Partner Center, reserve the app name there, open the app's **Product identity** page and set these repository variables (Settings → Secrets and variables → Actions → Variables):
+
+| Variable | Copy from Product identity |
+|---|---|
+| `MSSTORE_IDENTITY_NAME` | Package/Identity/Name |
+| `MSSTORE_PUBLISHER` | Package/Identity/Publisher (starts with `CN=`) |
+| `MSSTORE_PUBLISHER_NAME` | Package/Properties/PublisherDisplayName |
+| `MSSTORE_DISPLAY_NAME` | The reserved app name (only if it isn't `pdfBot`) |
+
+Then re-run CI and upload the `.appx` in the submission's Packages step. The privacy policy URL for the listing is this repository's [PRIVACY.md](PRIVACY.md).
 
 Built with Electron, [PDF.js](https://mozilla.github.io/pdf.js/) (Apache-2.0) for rendering, and [pdf-lib](https://github.com/cantoo-scribe/pdf-lib) (MIT) for writing.
