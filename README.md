@@ -102,6 +102,8 @@ The Store is the free way to ship without the SmartScreen warning: Microsoft sig
 
 The first submission is done by hand in Partner Center: upload the `.msix` from the `BoniPDF-store` artifact, fill in the age rating, pricing and listing, and use this repository's [PRIVACY.md](PRIVACY.md) as the privacy policy URL. After that, pushing a tag such as `v1.0.1` builds the package and submits it for certification automatically (the `store` job).
 
+To fetch the latest package on your PC, run `scripts\get-store-package.ps1` in PowerShell (needs the GitHub CLI). It saves the `.msix` in `%USERPROFILE%\OneDrive\Documents\Biz\pdfbot\packages\<version>\` and opens that folder.
+
 Raise `version` in `package.json` for every Store update: the Store refuses a package whose version isn't higher than the last one.
 
 Built with Electron, [PDF.js](https://mozilla.github.io/pdf.js/) (Apache-2.0) for rendering, and [pdf-lib](https://github.com/cantoo-scribe/pdf-lib) (MIT) for writing.
