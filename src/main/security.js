@@ -128,6 +128,7 @@ const v = {
   settingsPatch(p) {
     if (!p || typeof p !== 'object' || Array.isArray(p)) fail('bad settings');
     const out = {};
+    if ('introHidden' in p) out.introHidden = v.bool(p.introHidden);
     if ('theme' in p) out.theme = v.oneOf(p.theme, ['system', 'light', 'dark']);
     if ('author' in p) out.author = v.str(p.author, 120, { allowEmpty: true });
     if ('defaultZoom' in p) out.defaultZoom = v.oneOf(p.defaultZoom, ['width', 'page', '100']);

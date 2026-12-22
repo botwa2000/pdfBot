@@ -10,3 +10,7 @@
   When a new package is ready for upload, point the owner to that script (or, with access to their computer, run it there).
 - Partner Center refuses packages with MinVersion 10.0.17134.0 or lower; keep `build.appx.minVersion` at 10.0.17763.0 or higher.
 - Raise `version` in package.json for every Store update.
+
+## Introduction slides
+
+`src/renderer/js/intro.js` and `css/intro.css` are shared with BoniDMS and BoniGallery: keep the copies the same. Only `slides.js` (texts and pictures) differs. They are not shown when BoniPDF is started with a file.

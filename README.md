@@ -42,6 +42,7 @@ A complete PDF editor for Windows that works entirely offline. It uses the same 
 - **Crash recovery**: unsaved work is kept every 30 seconds. If BoniPDF or Windows stops unexpectedly, the next start offers to bring it back.
 - Recent documents with thumbnails, favorites, search, list and grid views, and several documents open at once. Recent files also appear in the Windows taskbar jump list, and BoniPDF can reopen the documents you had open last time.
 - Light and dark themes, keyboard shortcuts for everything, and the `.pdf` file association.
+- **Introduction**: five short pages at the start. Skip them, tick "Don't show this again", or open them again under Settings → About.
 
 ## Privacy and security
 

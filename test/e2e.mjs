@@ -386,6 +386,16 @@ try {
   await gone;
   await new Promise((r) => setTimeout(r, 1500));
   await launch([]);
+  await win.waitForSelector('.intro', { timeout: 20000 });
+  check((await win.locator('.intro-slide').count()) === 5, 'five slides introduce the app when it starts without a file');
+  for (let i = 1; i <= 5; i++) {
+    await win.waitForTimeout(400);
+    await shot(`20-intro-${i}`);
+    if (i < 5) await win.click('[data-intro=next]');
+  }
+  await win.check('.intro-hide');
+  await win.click('[data-intro=next]');
+  check((await S(() => window.pdfbot.getSettings())).introHidden === true, 'the slides can be switched off');
   await win.waitForSelector('#confirm[open]', { timeout: 20000 });
   await shot('21-recover-prompt');
   await win.click('#confirm-ok');

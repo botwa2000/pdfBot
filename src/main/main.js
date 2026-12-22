@@ -37,6 +37,7 @@ const DEFAULT_SETTINGS = {
   author: '',
   defaultZoom: 'width',
   restoreSession: false,
+  introHidden: false,
   recentColors: [],
 };
 

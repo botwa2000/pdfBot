@@ -11,6 +11,7 @@ import { Home } from './home.js';
 import { Tools } from './tools.js';
 import { offerRecovery, startAutosave, autosave } from './recovery.js';
 import { signatureDialog, customStampDialog, watermarkDialog, headerFooterDialog, propertiesDialog, protectDialog, exportImagesDialog, insertPdfDialog, blankPageDialog, ocrDialog } from './dialogs.js';
+import { introduce } from './slides.js';
 
 const state = {
   route: 'home', // home | favorites | doc | tool | settings
@@ -602,6 +603,8 @@ function recentMenu(pt, ids) {
 }
 
 // ------------------------------------------------------------------ settings
+const saveSettings = async (patch) => (session.settings = await api.setSettings(patch));
+
 async function renderSettings() {
   const s = session.settings;
   const info = await api.info();
@@ -629,7 +632,7 @@ async function renderSettings() {
         <h2>${icon('logo', 18)}About BoniPDF</h2>
         <p>Version ${esc(info.version)} · Electron ${esc(info.electron)}</p>
         <p class="small">Uses PDF.js (Apache 2.0) to show documents and pdf-lib (MIT) to write them.</p>
-        <div><button class="btn-outline" id="set-site">${icon('open', 16)}Project page</button></div>
+        <div><button class="btn-outline" id="set-intro">Show the introduction</button> <button class="btn-outline" id="set-site">${icon('open', 16)}Project page</button></div>
       </div>
     </div>
     <div class="info-card">
@@ -665,6 +668,7 @@ async function renderSettings() {
     toast('The recent list is empty');
   };
   $('#set-data', views.page).onclick = () => api.openDataDir();
+  $('#set-intro', views.page).onclick = () => introduce(session.settings, saveSettings, true);
   $('#set-site', views.page).onclick = () => api.openUrl('https://github.com/botwa2000/pdfBot');
 }
 
@@ -948,6 +952,8 @@ api.on('open:files', (results) => openFiles(results));
   initFonts().catch(() => {});
   const last = store('openDocs', []);
   const pending = await api.pending();
+  // Not in the way of somebody who opened a document from Explorer.
+  if (!pending?.length) await introduce(session.settings, saveSettings).catch((e) => api.log(`introduction: ${e.message}`));
   await offerRecovery((d) => showDoc(d, 'edit'));
   startAutosave();
   if (session.settings.restoreSession && last.length) {
