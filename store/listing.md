@@ -45,7 +45,7 @@ BoniPDF is in English.
 
 ## Search terms
 
-pdf editor, edit pdf, merge pdf, split pdf, sign pdf, pdf ocr, offline pdf
+pdf editor, edit pdf files, offline pdf editor, merge pdf, split pdf, sign pdf, pdf ocr
 
 ## What's new
 

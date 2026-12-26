@@ -12,6 +12,7 @@
 - Partner Center refuses packages with MinVersion 10.0.17134.0 or lower; keep `build.appx.minVersion` at 10.0.17763.0 or higher.
 - Raise `version` in package.json for every Store update. It must not start with 0.
 - Listing texts are in `store/listing.md`, screenshots in `store/screenshots/` (`node test/store-shots.mjs`, invented documents).
+- Partner Center → Properties → "Windows can include this product's data in automatic backups to OneDrive" stays off: the data folder holds rescue copies of unsaved documents.
 
 ## Introduction slides
 
