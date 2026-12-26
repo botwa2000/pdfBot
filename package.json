@@ -25,7 +25,7 @@
     "@tesseract.js-data/rus": "1.0.0",
     "@tesseract.js-data/spa": "1.0.0",
     "@tesseract.js-data/ukr": "1.0.0",
-    "electron": "45.6.1",
+    "electron": "45.7.0",
     "electron-builder": "26.18.0",
     "pdfjs-dist": "6.5.438",
     "playwright": "1.65.2",
