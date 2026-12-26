@@ -80,6 +80,24 @@ try {
   const texts = await S(() => window.__pdfbot.session.active.pages[0].objects.filter((o) => o.type === 'text').map((o) => o.text));
   check(texts.includes('Approved by BoniPDF ✓'), `typed text box (${JSON.stringify(texts)})`);
 
+  // Font names contain quotation marks: every style after them must still reach the page.
+  const styled = await S(() => {
+    const d = window.__pdfbot.session.active;
+    const o = d.pages[0].objects.find((x) => x.type === 'text');
+    const was = { color: o.color, bold: o.bold, size: o.size };
+    const css = () => {
+      window.__pdfbot.editor.renderOverlay(d.pages[0], true);
+      const c = getComputedStyle(document.querySelector(`.pg-objs [data-id="${o.id}"] .obj-c`));
+      return [c.color, c.fontWeight, c.fontSize].join(' ');
+    };
+    Object.assign(o, { color: '#c62828', bold: true, size: 17 });
+    const now = css();
+    Object.assign(o, was);
+    css();
+    return now;
+  });
+  check(styled === 'rgb(198, 40, 40) 700 17px', `text on the page has its colour, weight and size (${styled})`);
+
   // Draw a rectangle.
   await S(() => {
     window.__pdfbot.editor.shape = 'rect';

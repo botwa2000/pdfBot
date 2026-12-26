@@ -1978,7 +1978,7 @@ function applyTextStyle(el, o) {
 
 function htmlFor(o, doc) {
   const { cw, ch, R } = contentBox(o);
-  const wrap = (cls, inner, cstyle = '') => `<div class="obj ${cls}" data-id="${o.id}" style="left:${o.x}px;top:${o.y}px;width:${o.w}px;height:${o.h}px"><div class="obj-c" style="left:${(o.w - cw) / 2}px;top:${(o.h - ch) / 2}px;${o.type === 'text' ? `min-width:${cw}px;min-height:${ch}px` : `width:${cw}px;height:${ch}px`};${R ? `transform:rotate(${-R}deg);` : ''}${cstyle}">${inner}</div></div>`;
+  const wrap = (cls, inner, cstyle = '') => `<div class="obj ${cls}" data-id="${o.id}" style="left:${o.x}px;top:${o.y}px;width:${o.w}px;height:${o.h}px"><div class="obj-c" style="left:${(o.w - cw) / 2}px;top:${(o.h - ch) / 2}px;${o.type === 'text' ? `min-width:${cw}px;min-height:${ch}px` : `width:${cw}px;height:${ch}px`};${R ? `transform:rotate(${-R}deg);` : ''}${esc(cstyle)}">${inner}</div></div>`;
   switch (o.type) {
     case 'text':
       return wrap('obj-text', esc(o.text), textCss(o));
