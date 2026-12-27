@@ -12,6 +12,8 @@
 - Raise `version` in package.json for every Store update. It must not start with 0.
 - Listing texts are in `store/listing.md`, screenshots in `store/screenshots/` (`node test/store-shots.mjs`, invented documents).
 - Partner Center → Properties → "Windows can include this product's data in automatic backups to OneDrive" stays off: the data folder holds rescue copies of unsaved documents.
+- **Upload a package without Partner Center** (the browser tools take only 10 MB): `gh workflow run store-draft.yml --ref main -f step=draft -f build=<run ID of the build>`
+  replaces the open draft with that package and the texts and links of `store/listing.md`. Submits nothing. `-f step=submit` starts certification: only after the owner's explicit yes.
 - Public links (privacy policy, website, support) go to bonitool.com, never to GitHub: the repository becomes private.
   The policy exists twice, `PRIVACY.md` here and `content/privacy/<language>/bonipdf.md` in the repository `bonitool`: change both. CI keeps build files for one day only.
 
