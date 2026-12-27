@@ -51,6 +51,10 @@ pdf editor, edit pdf files, offline pdf editor, merge pdf, split pdf, sign pdf, 
 
 Leave empty for the first submission (Partner Center asks for that).
 
+1.0.1:
+- The privacy policy and contact are now at bonitool.com
+- The website button in Settings opens bonitool.com
+
 ## Why the app needs runFullTrust
 
 BoniPDF is a desktop app built with Electron. It needs full trust to run as a desktop program, to open and save the PDF files the user chooses on any drive, to use the fonts installed in Windows, and to print.

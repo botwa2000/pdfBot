@@ -2,8 +2,7 @@
 
 ## Microsoft Store packages
 
-- Store name **BoniPDF** (publisher Bonifatus, package `Bonifatus.BoniPDF`, Store ID `9PDFNJ4GBHXD`). Version 1.0.0, the first submission, went to certification on 2026-12-26
-  by hand in Partner Center and goes public by itself once it passes. Submit only after the owner's explicit yes; a pushed `v*` tag submits by itself.
+- Store name **BoniPDF** (publisher Bonifatus, package `Bonifatus.BoniPDF`, Store ID `9PDFNJ4GBHXD`). Live in the Store since the first submission of 2026-12-26. Submit only after the owner's explicit yes; a pushed `v*` tag submits by itself.
 - CI (`.github/workflows/build.yml`) builds the Store package on every push to main: artifact `BoniPDF-store`, an `.msix`.
 - The owner keeps the packages to upload on their Windows PC in
   `%USERPROFILE%\OneDrive\Documents\Biz\pdfbot\packages\<version>\`.
@@ -13,6 +12,8 @@
 - Raise `version` in package.json for every Store update. It must not start with 0.
 - Listing texts are in `store/listing.md`, screenshots in `store/screenshots/` (`node test/store-shots.mjs`, invented documents).
 - Partner Center → Properties → "Windows can include this product's data in automatic backups to OneDrive" stays off: the data folder holds rescue copies of unsaved documents.
+- Public links (privacy policy, website, support) go to bonitool.com, never to GitHub: the repository becomes private.
+  The policy exists twice, `PRIVACY.md` here and `content/privacy/<language>/bonipdf.md` in the repository `bonitool`: change both. CI keeps build files for one day only.
 
 ## Introduction slides
 
