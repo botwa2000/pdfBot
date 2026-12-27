@@ -10,4 +10,4 @@ BoniPDF is a desktop PDF editor that works entirely on your computer.
 - **Settings** such as theme and recently chosen OCR languages are stored locally on your computer.
 - **No third parties** receive any data from BoniPDF.
 
-Questions: open an issue at https://github.com/botwa2000/pdfbot/issues.
+Questions: write to contact@bonifatus.com. You can also report a security problem there.

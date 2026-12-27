@@ -2,7 +2,7 @@
 
 BoniPDF opens PDFs it did not create. Any of them could be crafted by an attacker. This page describes what BoniPDF does about that.
 
-Report security problems privately through GitHub's **Report a vulnerability** (Security tab). Please don't open a public issue.
+Report security problems by email to contact@bonifatus.com. Please don't publish them.
 
 ## What we protect
 

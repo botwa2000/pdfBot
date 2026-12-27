@@ -632,7 +632,7 @@ async function renderSettings() {
         <h2>${icon('logo', 18)}About BoniPDF</h2>
         <p>Version ${esc(info.version)} · Electron ${esc(info.electron)}</p>
         <p class="small">Uses PDF.js (Apache 2.0) to show documents and pdf-lib (MIT) to write them.</p>
-        <div><button class="btn-outline" id="set-intro">Show the introduction</button> <button class="btn-outline" id="set-site">${icon('open', 16)}Project page</button></div>
+        <div><button class="btn-outline" id="set-intro">Show the introduction</button> <button class="btn-outline" id="set-site">${icon('open', 16)}Website</button></div>
       </div>
     </div>
     <div class="info-card">
@@ -669,7 +669,7 @@ async function renderSettings() {
   };
   $('#set-data', views.page).onclick = () => api.openDataDir();
   $('#set-intro', views.page).onclick = () => introduce(session.settings, saveSettings, true);
-  $('#set-site', views.page).onclick = () => api.openUrl('https://github.com/botwa2000/pdfBot');
+  $('#set-site', views.page).onclick = () => api.openUrl('https://bonitool.com');
 }
 
 function applyTheme() {

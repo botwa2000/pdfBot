@@ -2,7 +2,7 @@
 
 Upload `BoniPDF-Store-x.y.z.msix` (artifact **BoniPDF-store** of the GitHub build). It is unsigned on purpose: the Store signs it.
 
-**Store ID:** 9PDFNJ4GBHXD. **Category:** Productivity. **Privacy policy:** https://github.com/botwa2000/pdfBot/blob/main/PRIVACY.md
+**Store ID:** 9PDFNJ4GBHXD. **Category:** Productivity. **Privacy policy:** https://bonitool.com/privacy/bonipdf
 
 ## Short description
 
