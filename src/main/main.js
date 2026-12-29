@@ -5,6 +5,7 @@ const { pathToFileURL } = require('url');
 const { app, BrowserWindow, ipcMain, dialog, shell, protocol, net, nativeTheme, Menu, session } = require('electron');
 const sec = require('./security');
 const { Store } = require('./store');
+const keys = require('./keys');
 const { Recovery } = require('./recovery');
 const fonts = require('./fonts');
 
@@ -502,6 +503,15 @@ function registerIpc() {
     store.setSettings(p);
     if (p.theme) nativeTheme.themeSource = p.theme;
     return settings();
+  });
+
+  // The stored key is checked again at every use, so editing the settings file gains nothing.
+  handle('key:get', () => keys.check(store.settings.activationKey));
+  handle('key:set', (text) => {
+    const key = v.str(text, 1000, { allowEmpty: true });
+    const r = keys.check(key);
+    if (r.status === 'ok') store.setSettings({ activationKey: keys.clean(key) });
+    return r;
   });
 
   // ----- app -----

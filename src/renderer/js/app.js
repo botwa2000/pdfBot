@@ -605,9 +605,27 @@ function recentMenu(pt, ids) {
 // ------------------------------------------------------------------ settings
 const saveSettings = async (patch) => (session.settings = await api.setSettings(patch));
 
+/** What the settings say about the activation key (see src/main/keys.js). */
+function keyText(k) {
+  if (k.status !== 'ok') return 'BoniPDF is free today, with all features. If you have a key from bonitool.com, enter it here.';
+  return k.kind === 'free' ? 'Your key is valid. BoniPDF stays free for you for life.' : `Your key is valid. Paid version for: ${k.apps.join(', ')}.`;
+}
+
+/** Saves the key from the field; a wrong one leaves the stored one alone. */
+async function saveKey(page, again) {
+  const r = await api.setKey(page.querySelector('#key-text').value);
+  if (r.status === 'ok') {
+    toast('Your key is valid. Thank you!');
+    return again();
+  }
+  const note = page.querySelector('#key-error');
+  note.hidden = false;
+  note.textContent = r.status === 'other' ? `This key is for ${r.apps.join(', ')}, not for BoniPDF.` : r.status === 'none' ? 'Paste your key first.' : 'This key is not valid. Copy the whole key from the e-mail: it is one long line.';
+}
+
 async function renderSettings() {
   const s = session.settings;
-  const info = await api.info();
+  const [info, key] = await Promise.all([api.info(), api.getKey()]);
   views.page.innerHTML = `
     <div class="page-head"><h1>Settings</h1></div>
     <div class="cards2">
@@ -627,6 +645,14 @@ async function renderSettings() {
         <h2>${icon('lock', 18)}Privacy</h2>
         <p>BoniPDF works completely offline. Your documents never leave your PC — nothing is uploaded, and there are no accounts or tracking.</p>
         <div><button class="btn-outline" id="set-data">${icon('folder', 16)}Open settings folder</button></div>
+      </div>
+      <div class="info-card">
+        <h2>${icon('check', 18)}Activation key</h2>
+        <p id="key-state">${esc(keyText(key))}</p>
+        <label class="field" style="flex:0 0 auto">Paste the whole key from the e-mail<input id="key-text" maxlength="1000" spellcheck="false" autocomplete="off" placeholder="BONIPDF-…"></label>
+        <p class="small danger-text" id="key-error" role="alert" hidden></p>
+        <div><button class="btn-outline" id="key-save">Save key</button></div>
+        <p class="small">The key is checked on this PC. BoniPDF does not go online for it.</p>
       </div>
       <div class="info-card">
         <h2>${icon('logo', 18)}About BoniPDF</h2>
@@ -667,6 +693,7 @@ async function renderSettings() {
     await api.clearRecent();
     toast('The recent list is empty');
   };
+  $('#key-save', views.page).onclick = () => saveKey(views.page, renderSettings);
   $('#set-data', views.page).onclick = () => api.openDataDir();
   $('#set-intro', views.page).onclick = () => introduce(session.settings, saveSettings, true);
   $('#set-site', views.page).onclick = () => api.openUrl('https://bonitool.com');

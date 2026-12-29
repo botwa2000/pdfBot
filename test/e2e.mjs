@@ -414,6 +414,7 @@ try {
   await win.check('.intro-hide');
   await win.click('[data-intro=next]');
   check((await S(() => window.pdfbot.getSettings())).introHidden === true, 'the slides can be switched off');
+  check((await S(() => window.pdfbot.setKey('BONIPDF-ABC'))).status === 'invalid' && (await S(() => window.pdfbot.getKey())).status === 'none', 'a wrong activation key is refused and not kept');
   await win.waitForSelector('#confirm[open]', { timeout: 20000 });
   await shot('21-recover-prompt');
   await win.click('#confirm-ok');

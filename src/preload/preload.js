@@ -28,6 +28,8 @@ contextBridge.exposeInMainWorld('pdfbot', {
   removeSignature: invoke('signatures:remove'),
   getSettings: invoke('settings:get'),
   setSettings: invoke('settings:set'),
+  getKey: invoke('key:get'),
+  setKey: invoke('key:set'),
   info: invoke('app:info'),
   openDataDir: invoke('app:openDataDir'),
   openUrl: invoke('app:openUrl'),

@@ -52,6 +52,10 @@ pdf editor, edit pdf files, offline pdf editor, merge pdf, split pdf, sign pdf, 
 
 Leave empty for the first submission (Partner Center asks for that).
 
+1.1.0:
+- Settings have a field for your activation key from bonitool.com
+- BoniPDF is still free, with all features and without a key
+
 1.0.1:
 - The privacy policy and contact are now at bonitool.com
 - The website button in Settings opens bonitool.com
