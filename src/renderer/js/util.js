@@ -174,6 +174,27 @@ export function confirmBox({ title, message, ok = 'OK', danger = false, cancel =
   });
 }
 
+/** What the free version includes and whether it applies here (see src/main/plus.js). */
+export const plus = { full: true, on: false, free: {}, url: '' };
+export const loadPlus = async () => Object.assign(plus, await api.plus());
+
+/**
+ * Something that belongs to Plus. With `part` the free version can do a part of it, offered as a button.
+ * @returns {Promise<'part'|null>}
+ */
+export async function plusBox({ title, message, part = null }) {
+  const r = await modal({
+    title, ok: 'See BoniPDF Plus', cancel: 'Not now',
+    build: (body, close) => {
+      body.innerHTML = `<p class="pp-hint">${esc(message)} Paid once, no subscription.</p><p class="pp-hint">If you already have a key, enter it in Settings.</p>
+        ${part ? `<div><button type="button" class="btn-outline" id="plus-part">${esc(part)}</button></div>` : ''}`;
+      if (part) $('#plus-part', body).onclick = () => close('part');
+    },
+  });
+  if (r === true) api.openUrl(plus.url);
+  return r === 'part' ? 'part' : null;
+}
+
 /**
  * A modal built from markup. `build(body, close)` fills it; resolves with what close() got.
  */

@@ -1,0 +1,6 @@
+{
+  "on": false,
+  "scheme": "bonipdf",
+  "url": "https://bonitool.com/pricing",
+  "free": { "ocrPages": 5, "wordPages": 5 }
+}

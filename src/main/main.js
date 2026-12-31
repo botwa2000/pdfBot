@@ -6,6 +6,7 @@ const { app, BrowserWindow, ipcMain, dialog, shell, protocol, net, nativeTheme, 
 const sec = require('./security');
 const { Store } = require('./store');
 const keys = require('./keys');
+const plus = require('./plus');
 const { Recovery } = require('./recovery');
 const fonts = require('./fonts');
 
@@ -52,6 +53,7 @@ let thumbsDir = '';
 let recovery = null;
 let dirty = false;
 let forceClose = false;
+let linkedKey = null; // what came of a key from an app link, until the window asks
 let pendingOpen = []; // files passed on the command line before the window was ready
 const printJobs = new Map(); // job id → [JPEG bytes]
 
@@ -72,9 +74,23 @@ if (!app.requestSingleInstanceLock()) {
       win.focus();
       const files = argvFiles(argv);
       if (files.length) send('open:files', openFromPaths(files));
+      if (takeLinkedKey(argv)) send('key:linked');
     }
   });
   app.whenReady().then(start);
+}
+
+/** Checks a key and keeps it when it is right; a wrong one leaves the stored one alone. */
+function saveKey(text) {
+  const r = keys.check(text);
+  if (r.status === 'ok') store.setSettings({ activationKey: keys.clean(text) });
+  return r;
+}
+/** The button in the e-mail opens BoniPDF with the key. */
+function takeLinkedKey(argv) {
+  const key = plus.keyInLink(argv);
+  if (key) linkedKey = saveKey(key);
+  return !!key;
 }
 
 app.on('window-all-closed', () => {
@@ -116,6 +132,9 @@ function start() {
   fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   startLog(dataDir);
   store = new Store(path.join(dataDir, 'pdfbot.json'));
+  const usedBefore = Object.keys(store.settings).length > 0 || store.recent().length > 0;
+  store.setSettings({ early: plus.early(store.settings.early, usedBefore) });
+  takeLinkedKey(process.argv);
   thumbsDir = path.join(dataDir, 'thumbs');
   recovery = new Recovery(path.join(dataDir, 'recovery'));
   fs.mkdirSync(thumbsDir, { recursive: true, mode: 0o700 });
@@ -508,11 +527,14 @@ function registerIpc() {
   // The stored key is checked again at every use, so editing the settings file gains nothing.
   handle('key:get', () => keys.check(store.settings.activationKey));
   handle('key:set', (text) => {
-    const key = v.str(text, 1000, { allowEmpty: true });
-    const r = keys.check(key);
-    if (r.status === 'ok') store.setSettings({ activationKey: keys.clean(key) });
+    return saveKey(v.str(text, 1000, { allowEmpty: true }));
+  });
+  handle('key:linked', () => {
+    const r = linkedKey;
+    linkedKey = null;
     return r;
   });
+  handle('plus:get', () => plus.state(store.settings.activationKey, store.settings.early));
 
   // ----- app -----
   handle('app:info', () => ({ version: app.getVersion(), electron: process.versions.electron, platform: process.platform, dataDir: app.getPath('userData') }));

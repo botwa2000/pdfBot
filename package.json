@@ -39,6 +39,12 @@
       "output": "dist",
       "buildResources": "build"
     },
+    "protocols": {
+      "name": "BoniPDF",
+      "schemes": [
+        "bonipdf"
+      ]
+    },
     "files": [
       "src/**/*",
       "build/icon.png",

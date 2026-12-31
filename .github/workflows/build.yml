@@ -46,6 +46,8 @@ jobs:
       - name: End-to-end tests (open, edit, forms, organize, save, merge, split, compress, sign)
         timeout-minutes: 10
         run: node test/e2e.mjs
+      - name: Limits of the free version in the real app
+        run: node test/plus-e2e.mjs
 
       - name: Upload screenshots
         if: always()

@@ -348,11 +348,12 @@ export async function exportText(doc) {
 }
 
 /** The document as an editable Word file. Pages without text are added as pictures. */
-export async function exportWord(doc) {
+export async function exportWord(doc, { max = Infinity } = {}) {
+  const count = Math.min(doc.pages.length, max);
   const { bytes, scans } = await busy('Creating Word document…', async (progress) => {
     const pages = [];
     let pics = 0;
-    for (let i = 0; i < doc.pages.length; i++) {
+    for (let i = 0; i < count; i++) {
       const p = doc.pages[i];
       const paragraphs = toParagraphs(await visibleLines(doc, p));
       const ds = displaySize(p);
@@ -366,7 +367,7 @@ export async function exportWord(doc) {
         }
       }
       pages.push({ w: ds.w, h: ds.h, paragraphs, image });
-      progress(i + 1, doc.pages.length);
+      progress(i + 1, count);
     }
     return { bytes: await buildDocx(pages, { title: doc.meta.title || baseName(doc.name) }), scans: pics };
   });

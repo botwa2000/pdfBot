@@ -30,6 +30,8 @@ contextBridge.exposeInMainWorld('pdfbot', {
   setSettings: invoke('settings:set'),
   getKey: invoke('key:get'),
   setKey: invoke('key:set'),
+  linkedKey: invoke('key:linked'),
+  plus: invoke('plus:get'),
   info: invoke('app:info'),
   openDataDir: invoke('app:openDataDir'),
   openUrl: invoke('app:openUrl'),
@@ -44,7 +46,7 @@ contextBridge.exposeInMainWorld('pdfbot', {
   print: invoke('print:pages'),
   pathForFile: (file) => webUtils.getPathForFile(file),
   on: (channel, fn) => {
-    if (!['open:files'].includes(channel)) return () => {};
+    if (!['open:files', 'key:linked'].includes(channel)) return () => {};
     const listener = (_e, payload) => fn(payload);
     ipcRenderer.on(channel, listener);
     return () => ipcRenderer.removeListener(channel, listener);

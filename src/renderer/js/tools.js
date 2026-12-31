@@ -1,6 +1,6 @@
 // Tool pages: Merge, Split, Pictures to PDF, Compress, Protect / Unlock.
 import { icon } from './icons.js';
-import { $, $$, esc, api, toast, busy, formatBytes, plural, baseName } from './util.js';
+import { $, $$, esc, api, toast, busy, plus, plusBox, formatBytes, plural, baseName } from './util.js';
 import { DocModel, parseRanges, chunk } from './model.js';
 import { loadPdf, renderPage } from './engine.js';
 import { askPassword, docFromPdf, pagesFromImages, buildBytes, addDoc, rasterizeDoc, friendly, session } from './docs.js';
@@ -419,6 +419,7 @@ export class Tools {
   async runCompress() {
     const c = this.compress;
     if (c.results[c.level]) return;
+    if (c.level !== 'clean' && !plus.full) return void plusBox({ title: 'Much smaller files', message: '“Smaller” and “Smallest” are part of BoniPDF Plus. “Clean up” stays free.' });
     const bytes = await busy('Compressing…', (progress) => (c.level === 'clean'
       ? buildBytes(c.doc)
       : rasterizeDoc(c.doc, c.level === 'medium' ? { dpi: 150, quality: 0.72 } : { dpi: 96, quality: 0.6 }, progress)));

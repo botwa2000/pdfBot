@@ -1,6 +1,6 @@
 // BoniPDF window: routing, headers, open-document list, shortcuts, drag & drop.
 import { icon } from './icons.js';
-import { $, $$, esc, api, toast, busy, confirmBox, modal, plural, debounce, store, save, baseName, isMac } from './util.js';
+import { $, $$, esc, api, toast, busy, confirmBox, modal, plus, loadPlus, plusBox, plural, debounce, store, save, baseName, isMac } from './util.js';
 import { showMenu, closeMenu } from './menu.js';
 import { DocModel, displaySize } from './model.js';
 import { session, onSession, emitSession, initFonts, openResults, addDoc, closeDoc, saveDoc, saveDocAs, exportImages, exportText, exportWord, recognizeDoc, pagesWithoutText, printDoc, pagesFromPdf, pagesFromImages, friendly, buildBytes, docFromBytes } from './docs.js';
@@ -11,6 +11,7 @@ import { Home } from './home.js';
 import { Tools } from './tools.js';
 import { offerRecovery, startAutosave, autosave } from './recovery.js';
 import { signatureDialog, customStampDialog, watermarkDialog, headerFooterDialog, propertiesDialog, protectDialog, exportImagesDialog, insertPdfDialog, blankPageDialog, ocrDialog } from './dialogs.js';
+import { pageOcr } from './ocr.js';
 import { introduce } from './slides.js';
 
 const state = {
@@ -396,6 +397,15 @@ async function recognizeText(doc, pageIds = null) {
     toast('These pages already have text. Untick “Skip pages that already have text” to read them anyway.', { ms: 6000 });
     return;
   }
+  if (!plus.full) {
+    const max = plus.free.ocrPages;
+    const room = Math.max(0, max - doc.pages.filter((p) => pageOcr(doc, p) && !pages.includes(p)).length);
+    if (pages.length > room) {
+      const part = room ? `Only recognize ${plural(room, 'page')}` : null;
+      if (!(await plusBox({ title: 'Recognize longer documents', message: `The free version recognizes the text of up to ${max} pages per document. With BoniPDF Plus there is no limit.`, part }))) return;
+      pages = pages.slice(0, room);
+    }
+  }
   try {
     const n = await recognizeDoc(doc, pages, o.langs);
     if (n) toast(`Recognized the text of ${plural(n, 'page')}. You can now search, select and edit it.`, { ms: 6000 });
@@ -406,9 +416,24 @@ async function recognizeText(doc, pageIds = null) {
   }
 }
 
+/** The document as a Word file; the free version does the first pages. */
+async function toWord(doc) {
+  const max = plus.full ? Infinity : plus.free.wordPages;
+  if (doc.pages.length > max && !(await plusBox({ title: 'Longer documents to Word', message: `The free version turns up to ${max} pages into a Word file. With BoniPDF Plus there is no limit.`, part: `Only the first ${max} pages` }))) return;
+  try {
+    await exportWord(doc, { max });
+  } catch (e) {
+    toast(`Couldn't create the Word file: ${friendly(e)}`);
+  }
+}
+
 async function docAction(name) {
   const doc = active();
   if (!doc) return;
+  // What is already in the document can always be changed or removed.
+  if (!plus.full && ((name === 'watermark' && !doc.watermark) || (name === 'headerFooter' && !doc.headerFooter))) {
+    return void plusBox({ title: name === 'watermark' ? 'Watermarks' : 'Headers, footers and page numbers', message: 'This is part of BoniPDF Plus. Editing, signing, merging, splitting and passwords stay free.' });
+  }
   if (name === 'organize') return setMode('organize');
   if (name === 'watermark') {
     const r = await watermarkDialog(doc);
@@ -498,7 +523,7 @@ function moreMenu(anchor) {
     { label: 'Save as…', icon: 'save', sub: 'Ctrl+Shift+S', run: () => doSave(doc, true) },
     { label: 'Save a copy…', icon: 'duplicate', run: () => saveDocAs(doc, { copy: true }) },
     { label: 'Save as pictures…', icon: 'image', run: () => exportPictures(doc) },
-    { label: 'Save as Word (.docx)…', icon: 'word', run: () => exportWord(doc).catch((e) => toast(`Couldn't create the Word file: ${friendly(e)}`)) },
+    { label: 'Save as Word (.docx)…', icon: 'word', run: () => toWord(doc) },
     { label: 'Save text as .txt…', icon: 'type', run: () => exportText(doc) },
     { label: 'Show in folder', icon: 'folder', disabled: !doc.fileId, run: () => api.showInFolder(doc.fileId) },
     { label: 'Print…', icon: 'print', sub: 'Ctrl+P', run: () => printDoc(doc) },
@@ -607,6 +632,8 @@ const saveSettings = async (patch) => (session.settings = await api.setSettings(
 
 /** What the settings say about the activation key (see src/main/keys.js). */
 function keyText(k) {
+  if (k.status !== 'ok' && plus.on && plus.early) return 'You used BoniPDF before Plus existed. All features stay free for you on this PC.';
+  if (k.status !== 'ok' && plus.on) return `Free version, as long as you like. BoniPDF Plus adds watermarks, page numbers, the smallest file sizes, and text recognition and Word files for more than ${plus.free.ocrPages} pages.`;
   if (k.status !== 'ok') return 'BoniPDF is free today, with all features. If you have a key from bonitool.com, enter it here.';
   return k.kind === 'free' ? 'Your key is valid. BoniPDF stays free for you for life.' : `Your key is valid. Paid version for: ${k.apps.join(', ')}.`;
 }
@@ -615,6 +642,7 @@ function keyText(k) {
 async function saveKey(page, again) {
   const r = await api.setKey(page.querySelector('#key-text').value);
   if (r.status === 'ok') {
+    await loadPlus();
     toast('Your key is valid. Thank you!');
     return again();
   }
@@ -651,7 +679,7 @@ async function renderSettings() {
         <p id="key-state">${esc(keyText(key))}</p>
         <label class="field" style="flex:0 0 auto">Paste the whole key from the e-mail<input id="key-text" maxlength="1000" spellcheck="false" autocomplete="off" placeholder="BONIPDF-…"></label>
         <p class="small danger-text" id="key-error" role="alert" hidden></p>
-        <div><button class="btn-outline" id="key-save">Save key</button></div>
+        <div><button class="btn-outline" id="key-save">Save key</button>${plus.full ? '' : ' <button class="btn-outline" id="plus-site">See BoniPDF Plus</button>'}</div>
         <p class="small">The key is checked on this PC. BoniPDF does not go online for it.</p>
       </div>
       <div class="info-card">
@@ -696,6 +724,7 @@ async function renderSettings() {
   $('#key-save', views.page).onclick = () => saveKey(views.page, renderSettings);
   $('#set-data', views.page).onclick = () => api.openDataDir();
   $('#set-intro', views.page).onclick = () => introduce(session.settings, saveSettings, true);
+  if ($('#plus-site', views.page)) $('#plus-site', views.page).onclick = () => api.openUrl(plus.url);
   $('#set-site', views.page).onclick = () => api.openUrl('https://bonitool.com');
 }
 
@@ -967,9 +996,21 @@ onSession(() => {
 
 api.on('open:files', (results) => openFiles(results));
 
+/** After the button in the e-mail: says what came of the key. */
+async function linkedKey() {
+  const r = await api.linkedKey();
+  if (!r) return;
+  await loadPlus();
+  if (r.status !== 'ok') toast(r.status === 'other' ? `This key is for ${r.apps.join(', ')}, not for BoniPDF.` : 'The key in this link is not valid. Copy the whole key from the e-mail into Settings.', { ms: 8000 });
+  else toast(r.kind === 'free' ? 'Your key is active. BoniPDF stays free for you for life.' : 'Your key is active. Thank you!', { ms: 6000 });
+  if (state.route === 'settings') renderSettings();
+}
+api.on('key:linked', linkedKey);
+
 // ------------------------------------------------------------------ start
 (async () => {
   session.settings = await api.getSettings();
+  await loadPlus();
   applyTheme();
   initProps(session.settings);
   const dz = session.settings.defaultZoom;
@@ -990,6 +1031,7 @@ api.on('open:files', (results) => openFiles(results));
   }
   if (pending?.length) await openFiles(pending);
   document.body.classList.add('ready');
+  await linkedKey();
 })();
 
 // Expose a tiny hook for automated UI tests.
