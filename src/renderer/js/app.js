@@ -677,7 +677,7 @@ async function renderSettings() {
       <div class="info-card">
         <h2>${icon('check', 18)}Activation key</h2>
         <p id="key-state">${esc(keyText(key))}</p>
-        <label class="field" style="flex:0 0 auto">Paste the whole key from the e-mail<input id="key-text" maxlength="1000" spellcheck="false" autocomplete="off" placeholder="BONIPDF-…"></label>
+        <label class="field" style="flex:0 0 auto">Paste the whole key from the e-mail<input id="key-text" maxlength="1000" spellcheck="false" autocomplete="off" placeholder="BONIPDF-XXXX-XXXX-XXXX-XXXX"></label>
         <p class="small danger-text" id="key-error" role="alert" hidden></p>
         <div><button class="btn-outline" id="key-save">Save key</button>${plus.full ? '' : ' <button class="btn-outline" id="plus-site">See BoniPDF Plus</button>'}</div>
         <p class="small">The key is checked on this PC. BoniPDF does not go online for it.</p>
